@@ -1,23 +1,13 @@
 # syntax=docker/dockerfile:1
-FROM debian:13.7-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
-
-ARG NODE_VERSION=26.13.1
-ARG NODE_SHA256=5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864
+# Node's official image: Debian trixie with Node, so Renovate keeps both current through one pin.
+FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      bash-completion ca-certificates curl git jq less libatomic1 openssh-server poppler-utils \
+      bash-completion ca-certificates curl git jq less openssh-server poppler-utils \
       procps python3 ripgrep tini tzdata unzip xz-utils \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /etc/ssh/ssh_host_*
-
-# Node for Codex and the t3code server. Agent CLIs are installed per user at startup.
-RUN curl -fsSLo /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
- && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
- && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner \
-      --exclude='*.md' --exclude=LICENSE \
- && rm /tmp/node.tar.xz \
- && node --version
 
 COPY rootfs/ /
 COPY skills/ /opt/agent-host/skills/

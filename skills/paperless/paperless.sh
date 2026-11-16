@@ -1,28 +1,42 @@
 #!/usr/bin/env bash
-# Read-only access to Paperless-ngx documents shared with one agent user.
-#   paperless.sh <agent> list [filters] [query]  documents this agent can see, newest first
-#       --from YYYY-MM-DD  --to YYYY-MM-DD       created date range (inclusive)
-#       --correspondent NAME  --type NAME         exact name, case-insensitive
-#       --similar ID                              documents similar to document ID
-#       query                                     full text, see SKILL.md for syntax
-#   paperless.sh <agent> meta                    correspondents and types in use
-#   paperless.sh <agent> show <id>               metadata, notes and OCR text
-#   paperless.sh <agent> file <id>               original file in a temp dir, prints its path
-# <agent> is the workspace's Paperless agent, e.g. "health". Its token is read from
-# ~/.config/paperless/agent-<agent>.token; the server from ~/.config/paperless/url.
+# Read-only access to Paperless-ngx documents shared with this workspace's agent.
+#   paperless.sh list [filters] [query]  documents the agent can see, newest first
+#       --from YYYY-MM-DD  --to YYYY-MM-DD   created date range (inclusive)
+#       --correspondent NAME  --type NAME     exact name, case-insensitive
+#       --similar ID                          documents similar to document ID
+#       query                                 full text, see SKILL.md for syntax
+#   paperless.sh meta                    correspondents and types in use
+#   paperless.sh show <id>               metadata, notes and OCR text
+#   paperless.sh file <id>               original file in a temp dir, prints its path
+# The agent comes from the "Paperless agent: <name>" line in the nearest AGENTS.md at or
+# above the current directory. Its token is read from ~/.config/paperless/agent-<name>.token;
+# the server from ~/.config/paperless/url.
 set -euo pipefail
 
-usage() { sed -n '2,14s/^# \{0,1\}//p' "$0" >&2; exit 2; }
-[[ $# -ge 2 ]] || usage
-agent=$1 cmd=$2; shift 2
+usage() { sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[[ $# -ge 1 ]] || usage
+cmd=$1; shift
+
+# Walk up to the first AGENTS.md that names a Paperless agent.
+agent=
+dir=$PWD
+while :; do
+  if [[ -f $dir/AGENTS.md ]]; then
+    agent=$(sed -n 's/^Paperless agent: *\([a-z0-9-]*\) *$/\1/p' "$dir/AGENTS.md" | head -n 1)
+    [[ -n $agent ]] && break
+  fi
+  [[ $dir == / ]] && break
+  dir=$(dirname "$dir")
+done
+[[ -n $agent ]] || { echo "no AGENTS.md at or above $PWD names a Paperless agent (\"Paperless agent: <name>\")" >&2; exit 1; }
 
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/paperless
 token_file=$conf/agent-$agent.token
-[[ -r $token_file ]] || { echo "no token for agent '$agent' at $token_file" >&2; exit 1; }
+[[ -r $token_file ]] || { echo "no token for Paperless agent '$agent' at $token_file" >&2; exit 1; }
 base=$(cat "$conf/url" 2>/dev/null) || { echo "missing $conf/url (the Paperless server address)" >&2; exit 1; }
 base=${base%/}/api
 
-# The token goes in through a file descriptor, so it never shows up in `ps` for other users.
+# The token goes in through a file descriptor, so it never shows up in `ps`.
 api() {
   curl -fsS -m 60 -H @<(printf 'Authorization: Token %s\n' "$(<"$token_file")") \
     -H 'Accept: application/json; version=10' "$@"

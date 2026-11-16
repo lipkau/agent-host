@@ -1,52 +1,50 @@
 # agent-host
 
-A container for running coding agents (Claude Code, Codex) on the NAS, one Linux user per workspace. The [home.lab](https://github.com/lipkau/home.lab) `agents` stack deploys it.
+A container for running coding agents (Claude Code, Codex) on the NAS, with one folder per workspace. The [home.lab](https://github.com/lipkau/home.lab) `agents` stack deploys it.
 
-Each workspace user gets:
+Everything runs as one user, `agent`, with:
 
-- a private home (`700`): other workspaces can't read its files or its Paperless token;
-- `~/workspace` with an `AGENTS.md` (and a `CLAUDE.md` link to it) naming its Paperless agent;
+- a private home (`700`);
+- `~/workspaces/<name>` for each workspace in `AGENT_WORKSPACES`, with an `AGENTS.md` (and a `CLAUDE.md` link to it) naming the workspace's Paperless agent;
 - the skills from `skills/`, linked for Claude Code and Codex;
 - Claude Code and Codex, installed into the home on first start, updating themselves afterwards.
 
-The user named in `AGENT_SHARED_OWNER` owns `/srv/shared`; every other workspace user can read it but not change it.
+Workspaces are separated by convention only. Each `AGENTS.md` tells the agent to stay in its folder, and the `paperless` skill uses the token of the workspace it runs in. Nothing stops an agent from reading another workspace's files or tokens. The hard boundary is Paperless itself: agents can only ever see documents tagged for one of the agent users.
 
 ## Connecting
 
-SSH accepts only the keys in `/config/authorized_keys`, for every workspace user. Password and root logins are disabled. In t3code, add one SSH environment per workspace: **Settings → Environments → Add environment → SSH**, `health@<nas>:<port>`, then open `~/workspace` as the project.
+SSH accepts only the keys in `/config/authorized_keys`, as `agent`. Password and root logins are disabled. In t3code, add one SSH environment: **Settings → Environments → Add environment → SSH**, `agent@<nas>:<port>`. Then add each `~/workspaces/<name>` folder as a project.
 
-Each user signs in to Claude Code and Codex once, over SSH:
+Sign in to Claude Code and Codex once, over SSH:
 
 ```sh
-ssh -p 2222 health@192.168.111.200
-claude    # follow the sign-in link
+ssh -p 2222 agent@192.168.111.200
+claude    # then /login and follow the sign-in link
 codex login --device-auth
 ```
 
 ## Paperless
 
-Each workspace has a matching Paperless user `agent-<name>` that can only see documents tagged `agent:<name>`. Put that user's API token in the workspace's `~/.config/paperless/agent-<name>.token`, readable only by the workspace user:
+Each workspace has a matching Paperless user `agent-<name>` that can only see documents tagged `agent:<name>`. Put that user's API token in `~/.config/paperless/agent-<name>.token`:
 
 ```sh
-ssh -p 2222 health@192.168.111.200 'umask 077; cat > ~/.config/paperless/agent-health.token' < token-file
+ssh -p 2222 agent@192.168.111.200 'umask 077; cat > ~/.config/paperless/agent-health.token' < token-file
 ```
 
 ## Configuration
 
 | Variable | Meaning |
 |---|---|
-| `AGENT_USERS` | Required. `name:uid` pairs, e.g. `health:2001 car:2002`. Keep the UIDs fixed: they own the files in the homes. |
-| `AGENT_GID` | Group ID of the shared `agents` group, default `2000`. |
-| `AGENT_SHARED_OWNER` | The user who owns `/srv/shared`. |
-| `PAPERLESS_URL` | Written to each new user's `~/.config/paperless/url`. |
+| `AGENT_WORKSPACES` | Required. Workspace names, e.g. `health car`. Adding a name creates its folder on the next start; removing one leaves the folder in place. |
+| `AGENT_UID` | User and group ID of `agent`, default `2000`. Keep it fixed: it owns the files in the home. |
+| `PAPERLESS_URL` | Written to `~/.config/paperless/url` if missing. |
 | `AGENT_INSTALL_CLIS` | `0` skips installing Claude Code and Codex. |
 
 | Mount | Content |
 |---|---|
-| `/home` | The workspace homes. |
+| `/home` | The agent's home. |
 | `/etc/ssh/host_keys` | SSH host keys, generated on first start. |
 | `/config/authorized_keys` | Public keys allowed to log in. |
-| `/srv/shared` | Optional shared documents. |
 
 ## Development
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Remote commands are single-quoted on purpose: they expand in the container.
 # shellcheck disable=SC2016
-# Start the image with two workspace users and check logins, isolation and persistence.
+# Start the image with two workspaces and check logins, provisioning and persistence.
 #   tests/smoke.sh <image>
-# Needs Docker, ssh and passwordless sudo (to clean up files owned by the test users).
+# Needs Docker, ssh and passwordless sudo (to clean up files owned by the agent user).
 set -euo pipefail
 
 image=${1:?usage: tests/smoke.sh <image>}
@@ -14,15 +14,14 @@ cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; sudo rm -rf "$work"; }
 trap cleanup EXIT
 
 ssh-keygen -q -t ed25519 -N '' -f "$work/id"
-mkdir -p "$work"/{home,host_keys,config,shared}
+mkdir -p "$work"/{home,host_keys,config}
 cp "$work/id.pub" "$work/config/authorized_keys"
 
 start() {
   docker run -d --name "$name" --security-opt no-new-privileges:true -p "127.0.0.1:$port:22" \
-    -e AGENT_USERS="alpha:2001 beta:2002" -e AGENT_SHARED_OWNER=alpha \
-    -e AGENT_INSTALL_CLIS=0 -e PAPERLESS_URL=https://paperless.example \
+    -e AGENT_WORKSPACES="$1" -e AGENT_INSTALL_CLIS=0 -e PAPERLESS_URL=https://paperless.example \
     -v "$work/home:/home" -v "$work/host_keys:/etc/ssh/host_keys" \
-    -v "$work/config:/config:ro" -v "$work/shared:/srv/shared" "$image" >/dev/null
+    -v "$work/config:/config:ro" "$image" >/dev/null
   for _ in $(seq 1 60); do
     [[ $(docker inspect -f '{{.State.Health.Status}}' "$name") == healthy ]] && return
     sleep 1
@@ -45,26 +44,30 @@ check() {
 }
 fails() { ! "$@"; }
 
-start
-check "alpha logs in and is in the agents group" as alpha 'id | grep -q "(agents)"'
-check "workspace AGENTS.md names the Paperless agent" as alpha 'grep -q "Paperless agent: alpha" ~/workspace/AGENTS.md'
-check "workspace CLAUDE.md links to AGENTS.md" as alpha '[ "$(readlink ~/workspace/CLAUDE.md)" = AGENTS.md ]'
-check "paperless skill is linked for Claude and Codex" as alpha 'test -f ~/.claude/skills/paperless/SKILL.md -a -f ~/.agents/skills/paperless/SKILL.md'
-check "Paperless URL is configured" as alpha 'grep -qx https://paperless.example ~/.config/paperless/url'
-check "beta cannot read alpha's home" fails as beta 'ls /home/alpha'
-check "alpha can write shared documents" as alpha 'echo hi > /srv/shared/note.txt'
-check "beta can read shared documents" as beta 'grep -qx hi /srv/shared/note.txt'
-check "beta cannot write shared documents" fails as beta 'touch /srv/shared/beta.txt'
+start "alpha beta"
+check "agent logs in with uid 2000" as agent '[ "$(id -u)" = 2000 ]'
+check "home is private to the agent" as agent '[ "$(stat -c %a ~)" = 700 ]'
+check "each workspace's AGENTS.md names its Paperless agent" \
+  as agent 'grep -qx "Paperless agent: alpha" ~/workspaces/alpha/AGENTS.md && grep -qx "Paperless agent: beta" ~/workspaces/beta/AGENTS.md'
+check "workspace CLAUDE.md links to AGENTS.md" as agent '[ "$(readlink ~/workspaces/alpha/CLAUDE.md)" = AGENTS.md ]'
+check "paperless skill is linked for Claude and Codex" as agent 'test -f ~/.claude/skills/paperless/SKILL.md -a -f ~/.agents/skills/paperless/SKILL.md'
+check "Paperless URL is configured" as agent 'grep -qx https://paperless.example ~/.config/paperless/url'
+check "paperless skill uses the token of the workspace it runs in" \
+  as agent 'mkdir -p ~/workspaces/beta/sub && cd ~/workspaces/beta/sub && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "agent-beta.token"'
+check "paperless skill refuses to run outside a workspace" \
+  as agent 'cd /tmp && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "no AGENTS.md"'
 check "root cannot log in" fails as root true
 check "password logins are disabled" bash -c "docker exec $name sshd -T | grep -qx 'passwordauthentication no'"
 check "local port forwarding is allowed" bash -c "docker exec $name sshd -T | grep -qx 'allowtcpforwarding local'"
 
 fingerprint=$(ssh-keygen -lf "$work/host_keys/ssh_host_ed25519_key.pub")
-as alpha 'echo kept > ~/workspace/marker'
+as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspaces/beta/AGENTS.md'
 docker rm -f "$name" >/dev/null
-start
+start "alpha beta gamma"
 check "host key survives recreation" bash -c "[ \"\$(ssh-keygen -lf $work/host_keys/ssh_host_ed25519_key.pub)\" = '$fingerprint' ]"
-check "home survives recreation" as alpha 'grep -qx kept ~/workspace/marker'
+check "home survives recreation" as agent 'grep -qx kept ~/workspaces/alpha/marker'
+check "an edited AGENTS.md is kept" as agent 'grep -qx "# edited" ~/workspaces/beta/AGENTS.md'
+check "a new workspace is added on restart" as agent 'grep -qx "Paperless agent: gamma" ~/workspaces/gamma/AGENTS.md'
 
 if ((failures > 0)); then
   docker logs "$name"

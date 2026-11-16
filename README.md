@@ -1,0 +1,53 @@
+# agent-host
+
+A container for running coding agents (Claude Code, Codex) on the NAS, one Linux user per workspace. The [home.lab](https://github.com/lipkau/home.lab) `agents` stack deploys it.
+
+Each workspace user gets:
+
+- a private home (`700`): other workspaces can't read its files or its Paperless token;
+- `~/workspace` with an `AGENTS.md` (and a `CLAUDE.md` link to it) naming its Paperless agent;
+- the skills from `skills/`, linked for Claude Code and Codex;
+- Claude Code and Codex, installed into the home on first start, updating themselves afterwards.
+
+The user named in `AGENT_SHARED_OWNER` owns `/srv/shared`; every other workspace user can read it but not change it.
+
+## Connecting
+
+SSH accepts only the keys in `/config/authorized_keys`, for every workspace user. Password and root logins are disabled. In t3code, add one SSH environment per workspace: **Settings → Environments → Add environment → SSH**, `health@<nas>:<port>`, then open `~/workspace` as the project.
+
+Each user signs in to Claude Code and Codex once, over SSH:
+
+```sh
+ssh -p 2222 health@192.168.111.200
+claude    # follow the sign-in link
+codex login --device-auth
+```
+
+## Paperless
+
+Each workspace has a matching Paperless user `agent-<name>` that can only see documents tagged `agent:<name>`. Put that user's API token in the workspace's `~/.config/paperless/agent-<name>.token`, readable only by the workspace user:
+
+```sh
+ssh -p 2222 health@192.168.111.200 'umask 077; cat > ~/.config/paperless/agent-health.token' < token-file
+```
+
+## Configuration
+
+| Variable | Meaning |
+|---|---|
+| `AGENT_USERS` | Required. `name:uid` pairs, e.g. `health:2001 car:2002`. Keep the UIDs fixed: they own the files in the homes. |
+| `AGENT_GID` | Group ID of the shared `agents` group, default `2000`. |
+| `AGENT_SHARED_OWNER` | The user who owns `/srv/shared`. |
+| `PAPERLESS_URL` | Written to each new user's `~/.config/paperless/url`. |
+| `AGENT_INSTALL_CLIS` | `0` skips installing Claude Code and Codex. |
+
+| Mount | Content |
+|---|---|
+| `/home` | The workspace homes. |
+| `/etc/ssh/host_keys` | SSH host keys, generated on first start. |
+| `/config/authorized_keys` | Public keys allowed to log in. |
+| `/srv/shared` | Optional shared documents. |
+
+## Development
+
+CI runs shellcheck, builds the image and runs `tests/smoke.sh` on every pull request. Pushes to `main` publish `ghcr.io/lipkau/agent-host:sha-<commit>`, and `v*` tags publish the release version that home.lab pins.

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Runs as one workspace user on every container start. Only adds what is missing,
+# so the user's own changes to their home survive restarts and image updates.
+set -euo pipefail
+cd "$HOME"
+
+mkdir -p .local/bin workspace .claude/skills .agents/skills
+mkdir -p -m 700 .config/paperless
+if [[ -n ${PAPERLESS_URL:-} && ! -f .config/paperless/url ]]; then
+  echo "$PAPERLESS_URL" >.config/paperless/url
+fi
+
+# Skills shipped with the image. Links keep them current across image updates.
+for skill in /opt/agent-host/skills/*/; do
+  skill=${skill%/}
+  ln -sfn "$skill" ".agents/skills/${skill##*/}"
+  ln -sfn "$skill" ".claude/skills/${skill##*/}"
+done
+
+if [[ ! -e workspace/AGENTS.md ]]; then
+  sed "s/{{user}}/$USER/g" /opt/agent-host/templates/AGENTS.md >workspace/AGENTS.md
+fi
+[[ -e workspace/CLAUDE.md ]] || ln -s AGENTS.md workspace/CLAUDE.md
+
+if [[ ${AGENT_INSTALL_CLIS:-1} == 1 ]]; then
+  export PATH=$HOME/.local/bin:$PATH
+  # Both CLIs update themselves inside the home afterwards.
+  if ! command -v claude >/dev/null; then
+    echo "installing Claude Code for $USER"
+    curl -fsSL https://claude.ai/install.sh | bash || echo "Claude Code install failed for $USER" >&2
+  fi
+  if ! command -v codex >/dev/null; then
+    echo "installing Codex for $USER"
+    npm install -g --prefix "$HOME/.local" @openai/codex >/dev/null ||
+      echo "Codex install failed for $USER" >&2
+  fi
+fi

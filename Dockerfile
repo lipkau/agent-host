@@ -6,7 +6,7 @@ ARG NODE_SHA256=5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      bash-completion ca-certificates curl git jq less openssh-server poppler-utils \
+      bash-completion ca-certificates curl git jq less libatomic1 openssh-server poppler-utils \
       procps python3 ripgrep tini tzdata unzip xz-utils \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /etc/ssh/ssh_host_*

@@ -11,10 +11,27 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
+  workflows:
+    name: Lint workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/scripts/download-actionlint.bash) 1.7.12
+          ./actionlint -color
+      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        with:
+          advanced-security: false
+
   image:
     name: Build, test and publish image
     runs-on: ubuntu-latest
@@ -24,10 +41,24 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check shell scripts
+        with:
+          # Build the commit the sha- tag names, not the PR's merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # `latest` means the newest release from main, so a release tag must point at a commit on main.
+      - name: Check release tag is on main
+        if: github.ref_type == 'tag'
         run: |
-          shellcheck -x rootfs/usr/local/sbin/agent-host-init rootfs/usr/local/lib/agent-host/provision-user \
-            skills/*/*.sh tests/*.sh
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$GITHUB_REF_NAME does not point at a commit on main. Tag a commit on main to release."
+            exit 1
+          fi
+
+      - name: Check shell scripts
+        run: make lint
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build for testing
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -40,26 +71,55 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Smoke test
         run: tests/smoke.sh agent-host:test
-      - if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - name: Scan for fixable critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: agent-host:test
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
+          username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Docker tags allow [A-Za-z0-9_.-], up to 128 characters: feat/x becomes feat-x.
+      - name: Branch tag
+        id: branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          tag=$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9_.-' '-' | sed 's/^[.-]*//' | cut -c1-128)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - id: meta
-        if: github.event_name != 'pull_request'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          # Name PR images after the PR's head commit, matching the checkout above.
+          DOCKER_METADATA_PR_HEAD_SHA: "true"
         with:
           images: ghcr.io/${{ github.repository }}
+          # With the default flavor latest=auto, only a semver tag without a prerelease part (v1.2.3, not
+          # v1.3.0-rc.1) adds `latest`; branch, raw and sha tags never do. Keep the semver patterns first:
+          # the first tag that applies decides.
           tags: |
             type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=raw,value=${{ steps.branch.outputs.tag }},enable=${{ github.ref_type != 'tag' }}
             type=sha,format=short
-      - if: github.event_name != 'pull_request'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+
+      # The NAS is the only consumer and runs amd64.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          provenance: mode=max
+          sbom: true
           cache-from: type=gha

@@ -50,4 +50,12 @@ ssh -p 2222 health@192.168.111.200 'umask 077; cat > ~/.config/paperless/agent-h
 
 ## Development
 
-CI runs shellcheck, builds the image and runs `tests/smoke.sh` on every pull request. Pushes to `main` publish `ghcr.io/lipkau/agent-host:sha-<commit>`, and `v*` tags publish the release version that home.lab pins.
+`make check` runs what CI runs: shellcheck, the image build and `tests/smoke.sh`. `make lint` needs no Docker.
+
+| Trigger | Image tags |
+|---|---|
+| Pull request | the branch name (`/` becomes `-`) and `sha-<short>` |
+| Push to `main` | `main` and `sha-<short>` |
+| Tag `vX.Y.Z` on `main` | `X.Y.Z`, `X.Y`, `X` and `latest` |
+
+CI also lints the workflows (actionlint, zizmor) and fails on fixable critical vulnerabilities (Trivy). Published images carry provenance and an SBOM. Renovate keeps the base image and actions pinned and current, and waits 3 days after each release before proposing it. home.lab pins a release and deploys it; this repo never deploys.

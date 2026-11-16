@@ -1,0 +1,22 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "enabledManagers": [
+    "dockerfile",
+    "github-actions"
+  ],
+  "minimumReleaseAge": "3 days",
+  "pinDigests": true,
+  "automerge": false,
+  "packageRules": [
+    {
+      "description": "Stay on the Node release line the image ships; review major upgrades first",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

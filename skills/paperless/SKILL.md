@@ -7,13 +7,13 @@ description: Find and read documents the user shared from Paperless-ngx with thi
 
 The workspace's `AGENTS.md` names its Paperless agent, for example `Paperless agent: health`. That agent can only see documents the user tagged for it, so a document you can't find has not been shared. Ask the user to tag it `agent:<agent>` instead of looking elsewhere.
 
-Run the script in this skill's directory, with the agent name first:
+Run the script in this skill's directory from inside the workspace. It reads the agent from the nearest `AGENTS.md` at or above the current directory:
 
 ```bash
-paperless.sh <agent> meta                    # correspondents and document types in use, with counts
-paperless.sh <agent> list [filters] [query]  # id, date, title, correspondent, type, tags
-paperless.sh <agent> show <id>               # metadata, notes and the OCR text
-paperless.sh <agent> file <id>               # original file in a temp dir; prints the path
+paperless.sh meta                    # correspondents and document types in use, with counts
+paperless.sh list [filters] [query]  # id, date, title, correspondent, type, tags
+paperless.sh show <id>               # metadata, notes and the OCR text
+paperless.sh file <id>               # original file in a temp dir; prints the path
 ```
 
 ## Find the document
@@ -36,6 +36,6 @@ Filters and a query can be combined. Documents are often in German, so search wi
 4. Read the best match with `show`. The OCR text is usually enough.
 5. Use `file` only when the OCR text is missing or unreadable and you need to look at the scan itself. Delete the temp directory as soon as you're done with it.
 
-Never write document contents, or files from `file`, into the workspace. Quote or summarize what the task needs in your answer instead. Never read or use a token for another agent.
+Never write document contents, or files from `file`, into the workspace. Quote or summarize what the task needs in your answer instead. Never read or use another agent's token, and never run the script from another workspace's folder to reach its documents.
 
 When no token exists for the agent, tell the user which file is missing: `~/.config/paperless/agent-<agent>.token`.

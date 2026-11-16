@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Runs as one workspace user on every container start. Only adds what is missing,
-# so the user's own changes to their home survive restarts and image updates.
+# Runs as the agent user on every container start. Only adds what is missing, so
+# changes to the home survive restarts and image updates. Removing a workspace from
+# AGENT_WORKSPACES leaves its folder in place.
 set -euo pipefail
 cd "$HOME"
 
-mkdir -p .local/bin workspace .claude/skills .agents/skills
+mkdir -p .local/bin workspaces .claude/skills .agents/skills
 mkdir -p .config/paperless && chmod 700 .config/paperless
 if [[ -n ${PAPERLESS_URL:-} && ! -f .config/paperless/url ]]; then
   echo "$PAPERLESS_URL" >.config/paperless/url
@@ -17,21 +18,24 @@ for skill in /opt/agent-host/skills/*/; do
   ln -sfn "$skill" ".claude/skills/${skill##*/}"
 done
 
-if [[ ! -e workspace/AGENTS.md ]]; then
-  sed "s/{{user}}/$USER/g" /opt/agent-host/templates/AGENTS.md >workspace/AGENTS.md
-fi
-[[ -e workspace/CLAUDE.md ]] || ln -s AGENTS.md workspace/CLAUDE.md
+for workspace in $AGENT_WORKSPACES; do
+  dir=workspaces/$workspace
+  mkdir -p "$dir"
+  if [[ ! -e $dir/AGENTS.md ]]; then
+    sed "s/{{workspace}}/$workspace/g" /opt/agent-host/templates/AGENTS.md >"$dir/AGENTS.md"
+  fi
+  [[ -e $dir/CLAUDE.md ]] || ln -s AGENTS.md "$dir/CLAUDE.md"
+done
 
 if [[ ${AGENT_INSTALL_CLIS:-1} == 1 ]]; then
   export PATH=$HOME/.local/bin:$PATH
   # Both CLIs update themselves inside the home afterwards.
   if ! command -v claude >/dev/null; then
-    echo "installing Claude Code for $USER"
-    curl -fsSL https://claude.ai/install.sh | bash || echo "Claude Code install failed for $USER" >&2
+    echo "installing Claude Code"
+    curl -fsSL https://claude.ai/install.sh | bash || echo "Claude Code install failed" >&2
   fi
   if ! command -v codex >/dev/null; then
-    echo "installing Codex for $USER"
-    npm install -g --prefix "$HOME/.local" @openai/codex >/dev/null ||
-      echo "Codex install failed for $USER" >&2
+    echo "installing Codex"
+    npm install -g --prefix "$HOME/.local" @openai/codex >/dev/null || echo "Codex install failed" >&2
   fi
 fi

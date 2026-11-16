@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# Create the workspace users, provision their homes, then run sshd.
+# Create the agent user, provision its home and workspaces, then run sshd.
 #
 # Environment:
-#   AGENT_USERS         required, "name:uid ..." e.g. "health:2001 car:2002"
-#   AGENT_GID           group id of the shared "agents" group (default 2000)
-#   AGENT_SHARED_OWNER  user who owns /srv/shared; the others can only read it (optional)
-#   PAPERLESS_URL       written to new users' ~/.config/paperless/url (optional)
+#   AGENT_WORKSPACES    required, workspace names, e.g. "health car taxes"
+#   AGENT_UID           user and group id of the "agent" user (default 2000)
+#   PAPERLESS_URL       written to ~/.config/paperless/url if missing (optional)
 #   AGENT_INSTALL_CLIS  set to 0 to skip installing Claude Code and Codex (default 1)
 # Mounts:
-#   /home                   one directory per user, created here if missing
+#   /home                   holds the agent's home, created here if missing
 #   /etc/ssh/host_keys      persistent SSH host keys, generated if missing
-#   /config/authorized_keys public keys allowed to log in as any workspace user
-#   /srv/shared             optional, documents readable by every workspace user
+#   /config/authorized_keys public keys allowed to log in as the agent
 set -euo pipefail
 
 log() { echo "agent-host: $*"; }
 die() { log "$*" >&2; exit 1; }
 
-: "${AGENT_USERS:?set AGENT_USERS to \"name:uid ...\"}"
-gid=${AGENT_GID:-2000}
-
-getent group agents >/dev/null || groupadd -g "$gid" agents
+: "${AGENT_WORKSPACES:?set AGENT_WORKSPACES to the workspace names, e.g. \"health car\"}"
+uid=${AGENT_UID:-2000}
+[[ $uid =~ ^[0-9]+$ && $uid -ge 1000 ]] || die "invalid AGENT_UID '$uid'"
+for workspace in $AGENT_WORKSPACES; do
+  [[ $workspace =~ ^[a-z][a-z0-9-]{0,31}$ ]] || die "invalid workspace name '$workspace'"
+done
 
 mkdir -p /etc/ssh/host_keys /run/sshd
 for type in ed25519 rsa; do
@@ -30,37 +30,26 @@ done
 chmod 600 /etc/ssh/host_keys/*_key
 
 [[ -s /config/authorized_keys ]] || die "mount a non-empty /config/authorized_keys"
+# Root owns the copy, so the agent can't add keys for itself.
 install -m 644 -o root -g root /config/authorized_keys /etc/ssh/authorized_keys
 
-for entry in $AGENT_USERS; do
-  name=${entry%%:*} uid=${entry#*:}
-  [[ $name =~ ^[a-z][a-z0-9-]{0,31}$ && $uid =~ ^[0-9]+$ && $uid -ge 1000 ]] ||
-    die "invalid AGENT_USERS entry '$entry'"
-  if ! id "$name" >/dev/null 2>&1; then
-    useradd -u "$uid" -g agents -M -d "/home/$name" -s /bin/bash "$name"
-  fi
-  # '*' disables password login without marking the account locked, which sshd would refuse.
-  usermod -p '*' "$name"
-  home=/home/$name
-  if [[ ! -d $home ]]; then
-    mkdir "$home"
-    cp -a /etc/skel/. "$home/"
-    chown -R "$uid:agents" "$home"
-  fi
-  chown "$uid:agents" "$home"
-  chmod 700 "$home"
-  log "provisioning $name"
-  runuser -u "$name" -- env HOME="$home" USER="$name" \
-    PAPERLESS_URL="${PAPERLESS_URL:-}" AGENT_INSTALL_CLIS="${AGENT_INSTALL_CLIS:-1}" \
-    /usr/local/lib/agent-host/provision-user || log "provisioning $name failed; see above"
-done
-
-if [[ -n ${AGENT_SHARED_OWNER:-} ]]; then
-  id "$AGENT_SHARED_OWNER" >/dev/null 2>&1 || die "AGENT_SHARED_OWNER '$AGENT_SHARED_OWNER' is not in AGENT_USERS"
-  mkdir -p /srv/shared
-  chown "$AGENT_SHARED_OWNER:agents" /srv/shared
-  chmod 2750 /srv/shared
+getent group agent >/dev/null || groupadd -g "$uid" agent
+id agent >/dev/null 2>&1 || useradd -u "$uid" -g agent -M -d /home/agent -s /bin/bash agent
+# '*' disables password login without marking the account locked, which sshd would refuse.
+usermod -p '*' agent
+home=/home/agent
+if [[ ! -d $home ]]; then
+  mkdir "$home"
+  cp -a /etc/skel/. "$home/"
+  chown -R agent:agent "$home"
 fi
+chown agent:agent "$home"
+chmod 700 "$home"
+
+log "provisioning workspaces: $AGENT_WORKSPACES"
+runuser -u agent -- env HOME="$home" USER=agent AGENT_WORKSPACES="$AGENT_WORKSPACES" \
+  PAPERLESS_URL="${PAPERLESS_URL:-}" AGENT_INSTALL_CLIS="${AGENT_INSTALL_CLIS:-1}" \
+  /usr/local/lib/agent-host/provision-user || log "provisioning failed; see above"
 
 log "starting sshd"
 exec /usr/sbin/sshd -D -e

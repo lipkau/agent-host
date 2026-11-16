@@ -13,6 +13,7 @@ COPY rootfs/ /
 COPY skills/ /opt/agent-host/skills/
 COPY templates/ /opt/agent-host/templates/
 RUN chmod 755 /usr/local/sbin/agent-host-init /usr/local/lib/agent-host/provision-user \
+      /usr/local/bin/hostnamectl \
       /opt/agent-host/skills/*/*.sh
 
 ENV TZ=Europe/Berlin LANG=C.UTF-8

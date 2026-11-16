@@ -13,7 +13,7 @@ The user named in `AGENT_SHARED_OWNER` owns `/srv/shared`; every other workspace
 
 ## Connecting
 
-SSH accepts only the keys in `/config/authorized_keys`, for every workspace user. Password and root logins are disabled. In t3code, add one SSH environment per workspace: **Settings → Environments → Add environment → SSH**, `health@<nas>:<port>`, then open `~/workspace` as the project.
+SSH accepts only the keys in `/config/authorized_keys`, for every workspace user. Password and root logins are disabled. In t3code, add one SSH environment per workspace: **Settings → Environments → Add environment → SSH**, `health@<nas>:<port>`, then open `~/workspace` as the project. t3code lists each environment under its workspace name (`health`, `car`, …): it names environments after `hostnamectl --pretty`, which the image answers with the workspace user. An environment added before 0.3.0 keeps the name `agent-host` until you remove it and add it again.
 
 Each user signs in to Claude Code and Codex once, over SSH:
 

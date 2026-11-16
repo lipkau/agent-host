@@ -1,0 +1,9 @@
+#!/bin/sh
+# t3code names a remote environment after `hostnamectl --pretty`, or the hostname if that
+# fails. Every workspace shares this container's hostname, so answer with the workspace user
+# instead: t3code then lists each workspace under its own name. There is no systemd here.
+if [ "$#" -eq 1 ] && [ "$1" = --pretty ]; then
+  exec id -un
+fi
+echo "hostnamectl: agent-host only supports --pretty" >&2
+exit 1

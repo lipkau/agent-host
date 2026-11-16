@@ -1,4 +1,5 @@
 SCRIPTS := rootfs/usr/local/sbin/agent-host-init rootfs/usr/local/lib/agent-host/provision-user \
+	rootfs/usr/local/bin/hostnamectl \
 	$(wildcard skills/*/*.sh) $(wildcard tests/*.sh)
 
 .PHONY: check lint test

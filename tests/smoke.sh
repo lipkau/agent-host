@@ -51,6 +51,7 @@ check "workspace AGENTS.md names the Paperless agent" as alpha 'grep -q "Paperle
 check "workspace CLAUDE.md links to AGENTS.md" as alpha '[ "$(readlink ~/workspace/CLAUDE.md)" = AGENTS.md ]'
 check "paperless skill is linked for Claude and Codex" as alpha 'test -f ~/.claude/skills/paperless/SKILL.md -a -f ~/.agents/skills/paperless/SKILL.md'
 check "Paperless URL is configured" as alpha 'grep -qx https://paperless.example ~/.config/paperless/url'
+check "t3code labels the environment with the workspace name" as alpha '[ "$(hostnamectl --pretty)" = alpha ]'
 check "beta cannot read alpha's home" fails as beta 'ls /home/alpha'
 check "alpha can write shared documents" as alpha 'echo hi > /srv/shared/note.txt'
 check "beta can read shared documents" as beta 'grep -qx hi /srv/shared/note.txt'

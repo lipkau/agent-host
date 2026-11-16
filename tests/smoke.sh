@@ -3,6 +3,8 @@
 #   tests/smoke.sh <image>
 # Needs Docker, ssh and passwordless sudo (to clean up files owned by the test users).
 set -euo pipefail
+# Remote commands are single-quoted on purpose: they expand in the container.
+# shellcheck disable=SC2016
 
 image=${1:?usage: tests/smoke.sh <image>}
 name=agent-host-smoke

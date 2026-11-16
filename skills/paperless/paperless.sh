@@ -33,6 +33,7 @@ names() { api "$base/$1/?page_size=1000&fields=id,name" | jq 'reduce .results[] 
 
 case $cmd in
   list)
+    # shellcheck disable=SC2054  # the commas belong to the fields value
     args=(-G --data-urlencode page_size=1000 --data-urlencode ordering=-created
       --data-urlencode fields=id,title,created,correspondent,document_type,tags)
     query=()

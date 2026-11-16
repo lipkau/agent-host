@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$HOME"
 
 mkdir -p .local/bin workspace .claude/skills .agents/skills
-mkdir -p -m 700 .config/paperless
+mkdir -p .config/paperless && chmod 700 .config/paperless
 if [[ -n ${PAPERLESS_URL:-} && ! -f .config/paperless/url ]]; then
   echo "$PAPERLESS_URL" >.config/paperless/url
 fi

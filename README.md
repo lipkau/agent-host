@@ -31,11 +31,17 @@ Each workspace has a matching Paperless user `agent-<name>` that can only see do
 ssh -p 2222 agent@192.168.111.200 'umask 077; cat > ~/.config/paperless/agent-health.token' < token-file
 ```
 
+## Coding
+
+The image includes `git`, `gh` and PowerShell 7 (`pwsh`). Run coding work in a separate container from the document workspaces, with its own home and no Paperless tokens: code from repositories and their dependencies runs as `agent`, and can read everything that user can. Leave `AGENT_WORKSPACES` empty there and clone repositories into the home. Give it a GitHub credential limited to the repositories it works on, and its own `hostname`, which t3code shows as the environment's name.
+
+There is no Docker in the container. Never mount the Docker socket: it would give the agent root on the host.
+
 ## Configuration
 
 | Variable | Meaning |
 |---|---|
-| `AGENT_WORKSPACES` | Required. Workspace names, e.g. `health car`. Adding a name creates its folder on the next start; removing one leaves the folder in place. |
+| `AGENT_WORKSPACES` | Optional. Workspace names, e.g. `health car`. Adding a name creates its folder on the next start; removing one leaves the folder in place. |
 | `AGENT_UID` | User and group ID of `agent`, default `2000`. Keep it fixed: it owns the files in the home. |
 | `PAPERLESS_URL` | Written to `~/.config/paperless/url` if missing. |
 | `AGENT_INSTALL_CLIS` | `0` skips installing Claude Code and Codex. |

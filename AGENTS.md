@@ -4,6 +4,7 @@ This image runs coding agents for several workspaces in one container, as one us
 
 - Keep the home at mode `700` and every token out of command lines, environment variables and logs.
 - Never give the agent sudo, setuid helpers, or the Docker socket. The container runs with `no-new-privileges`.
+- Never run coding work in a container that holds Paperless tokens. Coding hosts are separate containers of this image.
 - `provision-user` runs on every start. It must only add what is missing and never overwrite files the user may have changed.
 - Keep UIDs, mount paths and environment variable names stable: home.lab and the data on the NAS depend on them.
 

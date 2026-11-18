@@ -18,7 +18,7 @@ for skill in /opt/agent-host/skills/*/; do
   ln -sfn "$skill" ".claude/skills/${skill##*/}"
 done
 
-for workspace in $AGENT_WORKSPACES; do
+for workspace in ${AGENT_WORKSPACES:-}; do
   dir=workspaces/$workspace
   mkdir -p "$dir"
   if [[ ! -e $dir/AGENTS.md ]]; then

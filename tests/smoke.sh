@@ -56,6 +56,8 @@ check "paperless skill uses the token of the workspace it runs in" \
   as agent 'mkdir -p ~/workspaces/beta/sub && cd ~/workspaces/beta/sub && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "agent-beta.token"'
 check "paperless skill refuses to run outside a workspace" \
   as agent 'cd /tmp && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "no AGENTS.md"'
+check "coding tools run" as agent 'pwsh -NoProfile -Command "exit 0" && gh --version && git --version && ssh -V'
+check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'
 check "root cannot log in" fails as root true
 check "password logins are disabled" bash -c "docker exec $name sshd -T | grep -qx 'passwordauthentication no'"
 check "local port forwarding is allowed" bash -c "docker exec $name sshd -T | grep -qx 'allowtcpforwarding local'"
@@ -68,6 +70,11 @@ check "host key survives recreation" bash -c "[ \"\$(ssh-keygen -lf $work/host_k
 check "home survives recreation" as agent 'grep -qx kept ~/workspaces/alpha/marker'
 check "an edited AGENTS.md is kept" as agent 'grep -qx "# edited" ~/workspaces/beta/AGENTS.md'
 check "a new workspace is added on restart" as agent 'grep -qx "Paperless agent: gamma" ~/workspaces/gamma/AGENTS.md'
+
+docker rm -f "$name" >/dev/null
+start ""
+check "starts without workspaces" as agent true
+check "a removed workspace keeps its folder" as agent 'grep -qx kept ~/workspaces/alpha/marker'
 
 if ((failures > 0)); then
   docker logs "$name"

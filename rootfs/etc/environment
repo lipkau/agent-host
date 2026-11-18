@@ -1,0 +1,2 @@
+# Read by PAM for every SSH session; the image's ENV does not reach those.
+POWERSHELL_TELEMETRY_OPTOUT=1

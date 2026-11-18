@@ -8,33 +8,42 @@ set -euo pipefail
 
 image=${1:?usage: tests/smoke.sh <image>}
 name=agent-host-smoke
+second=$name-second
 port=${SMOKE_PORT:-22222}
+second_port=$((port + 1))
 work=$(mktemp -d)
-cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; sudo rm -rf "$work"; }
+cleanup() { docker rm -f "$name" "$second" >/dev/null 2>&1 || true; sudo rm -rf "$work"; }
 trap cleanup EXIT
 
 ssh-keygen -q -t ed25519 -N '' -f "$work/id"
-mkdir -p "$work"/{home,host_keys,config}
+mkdir -p "$work"/{home,second-home,host_keys,config}
 cp "$work/id.pub" "$work/config/authorized_keys"
 
-start() {
-  docker run -d --name "$name" --security-opt no-new-privileges:true -p "127.0.0.1:$port:22" \
-    -e AGENT_WORKSPACES="$1" -e AGENT_INSTALL_CLIS=0 -e PAPERLESS_URL=https://paperless.example \
-    -v "$work/home:/home" -v "$work/host_keys:/etc/ssh/host_keys" \
+# run_host <container> <port> <home> <workspaces>
+run_host() {
+  docker run -d --name "$1" --security-opt no-new-privileges:true -p "127.0.0.1:$2:22" \
+    -e AGENT_WORKSPACES="$4" -e AGENT_INSTALL_CLIS=0 -e PAPERLESS_URL=https://paperless.example \
+    -v "$3:/home" -v "$work/host_keys:/etc/ssh/host_keys" \
     -v "$work/config:/config:ro" "$image" >/dev/null
   for _ in $(seq 1 60); do
-    [[ $(docker inspect -f '{{.State.Health.Status}}' "$name") == healthy ]] && return
+    [[ $(docker inspect -f '{{.State.Health.Status}}' "$1") == healthy ]] && return
     sleep 1
   done
-  docker logs "$name"
+  docker logs "$1"
   echo "container did not become healthy" >&2
   exit 1
 }
+start() { run_host "$name" "$port" "$work/home" "$1"; }
 
 as() {
   local user=$1; shift
-  ssh -i "$work/id" -p "$port" -o BatchMode=yes -o StrictHostKeyChecking=no \
+  ssh -i "$work/id" -p "${ssh_port:-$port}" -o BatchMode=yes -o StrictHostKeyChecking=no \
     -o UserKnownHostsFile="$work/known_hosts" -o LogLevel=ERROR "$user@127.0.0.1" "$@"
+}
+on_second() { ssh_port=$second_port as agent "$@"; }
+second_presents_shared_key() {
+  ssh-keyscan -t ed25519 -p "$second_port" 127.0.0.1 2>/dev/null |
+    grep -qF "$(cut -d' ' -f2 "$work/host_keys/ssh_host_ed25519_key.pub")"
 }
 
 failures=0
@@ -75,6 +84,13 @@ docker rm -f "$name" >/dev/null
 start ""
 check "starts without workspaces" as agent true
 check "a removed workspace keeps its folder" as agent 'grep -qx kept ~/workspaces/alpha/marker'
+
+# home.lab's coding host reuses the document host's SSH keys and authorized_keys.
+run_host "$second" "$second_port" "$work/second-home" ""
+check "a second host presents the shared host key" second_presents_shared_key
+check "a second host accepts the shared login keys" on_second true
+check "the first host keeps working beside it" as agent true
+check "a second host has its own home" on_second '[ ! -e ~/workspaces/alpha/marker ]'
 
 if ((failures > 0)); then
   docker logs "$name"

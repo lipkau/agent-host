@@ -2,7 +2,7 @@
 # Create the agent user, provision its home and workspaces, then run sshd.
 #
 # Environment:
-#   AGENT_WORKSPACES    required, workspace names, e.g. "health car taxes"
+#   AGENT_WORKSPACES    workspace folders to create, e.g. "health car taxes" (optional)
 #   AGENT_UID           user and group id of the "agent" user (default 2000)
 #   PAPERLESS_URL       written to ~/.config/paperless/url if missing (optional)
 #   AGENT_INSTALL_CLIS  set to 0 to skip installing Claude Code and Codex (default 1)
@@ -15,10 +15,10 @@ set -euo pipefail
 log() { echo "agent-host: $*"; }
 die() { log "$*" >&2; exit 1; }
 
-: "${AGENT_WORKSPACES:?set AGENT_WORKSPACES to the workspace names, e.g. \"health car\"}"
+workspaces=${AGENT_WORKSPACES:-}
 uid=${AGENT_UID:-2000}
 [[ $uid =~ ^[0-9]+$ && $uid -ge 1000 ]] || die "invalid AGENT_UID '$uid'"
-for workspace in $AGENT_WORKSPACES; do
+for workspace in $workspaces; do
   [[ $workspace =~ ^[a-z][a-z0-9-]{0,31}$ ]] || die "invalid workspace name '$workspace'"
 done
 
@@ -46,8 +46,8 @@ fi
 chown agent:agent "$home"
 chmod 700 "$home"
 
-log "provisioning workspaces: $AGENT_WORKSPACES"
-runuser -u agent -- env HOME="$home" USER=agent AGENT_WORKSPACES="$AGENT_WORKSPACES" \
+log "provisioning workspaces: ${workspaces:-none}"
+runuser -u agent -- env HOME="$home" USER=agent AGENT_WORKSPACES="$workspaces" \
   PAPERLESS_URL="${PAPERLESS_URL:-}" AGENT_INSTALL_CLIS="${AGENT_INSTALL_CLIS:-1}" \
   /usr/local/lib/agent-host/provision-user || log "provisioning failed; see above"
 

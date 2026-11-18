@@ -4,8 +4,22 @@
     "config:recommended"
   ],
   "enabledManagers": [
+    "custom.regex",
     "dockerfile",
     "github-actions"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Tools the Dockerfile downloads, pinned by version and checksum",
+      "managerFilePatterns": [
+        "/^Dockerfile$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nARG \\w+_VERSION=(?<currentValue>\\S+)\\nARG \\w+_SHA256=(?<currentDigest>[0-9a-f]{64})"
+      ],
+      "versioningTemplate": "semver"
+    }
   ],
   "minimumReleaseAge": "3 days",
   "pinDigests": true,

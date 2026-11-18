@@ -4,10 +4,30 @@ FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      bash-completion ca-certificates curl git jq less openssh-server poppler-utils \
-      procps python3 ripgrep tini tzdata unzip xz-utils \
+      bash-completion ca-certificates curl git jq less libicu76 openssh-client openssh-server \
+      poppler-utils procps python3 ripgrep tini tzdata unzip xz-utils \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /etc/ssh/ssh_host_*
+
+# Coding tools, pinned by version and checksum. Renovate updates both pairs (see renovate.json).
+# renovate: datasource=github-release-attachments depName=PowerShell/PowerShell
+ARG PWSH_VERSION=v7.7.0
+ARG PWSH_SHA256=c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb
+# renovate: datasource=github-release-attachments depName=cli/cli
+ARG GH_VERSION=v2.104.0
+ARG GH_SHA256=98cb101ad87dbbd3f6b2f2bfcbd43197ccd07643140121d8a9cfaa91eadbc24e
+RUN curl -fsSL -o /tmp/pwsh.tar.gz \
+      "https://github.com/PowerShell/PowerShell/releases/download/${PWSH_VERSION}/powershell-${PWSH_VERSION#v}-linux-x64.tar.gz" \
+ && echo "${PWSH_SHA256}  /tmp/pwsh.tar.gz" | sha256sum -c - \
+ && mkdir -p /opt/microsoft/powershell/7 \
+ && tar -xzf /tmp/pwsh.tar.gz -C /opt/microsoft/powershell/7 \
+ && chmod 755 /opt/microsoft/powershell/7/pwsh \
+ && ln -s /opt/microsoft/powershell/7/pwsh /usr/local/bin/pwsh \
+ && curl -fsSL -o /tmp/gh.tar.gz \
+      "https://github.com/cli/cli/releases/download/${GH_VERSION}/gh_${GH_VERSION#v}_linux_amd64.tar.gz" \
+ && echo "${GH_SHA256}  /tmp/gh.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/gh.tar.gz -C /usr/local --strip-components=1 --wildcards '*/bin/gh' \
+ && rm -f /tmp/pwsh.tar.gz /tmp/gh.tar.gz
 
 COPY rootfs/ /
 COPY skills/ /opt/agent-host/skills/

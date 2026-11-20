@@ -46,7 +46,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          # No dependency cache in a workflow that publishes: a poisoned cache could reach a release.
+          package-manager-cache: false
       - run: npm ci
       - run: npx biome ci --reporter=github
       - name: Check shell scripts
@@ -69,7 +70,7 @@ jobs:
 
       # Build into the runner's Docker first, so nothing is published before the tests pass.
       # The NAS is the only consumer and runs amd64.
-      - uses: lipkau/gh-tools/actions/container-image@f6d6282f6c56ff6ba4a8b5e77411d7d90ee6ad4c # feat/container-image-load
+      - uses: lipkau/gh-tools/actions/container-image@978bfe3696df6aa6d498204eeab14bbadcdb4e78 # feat/container-image-load
         id: test-image
         with:
           checkout: "false"
@@ -88,7 +89,7 @@ jobs:
           exit-code: "1"
 
       # Publish from the build cache the test build filled.
-      - uses: lipkau/gh-tools/actions/container-image@f6d6282f6c56ff6ba4a8b5e77411d7d90ee6ad4c # feat/container-image-load
+      - uses: lipkau/gh-tools/actions/container-image@978bfe3696df6aa6d498204eeab14bbadcdb4e78 # feat/container-image-load
         with:
           checkout: "false"
           platforms: linux/amd64

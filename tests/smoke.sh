@@ -46,6 +46,23 @@ second_presents_shared_key() {
     grep -qF "$(cut -d' ' -f2 "$work/host_keys/ssh_host_ed25519_key.pub")"
 }
 
+# Install a browser the way a repo would, then launch it through Playwright.
+browser_launches() {
+  as agent 'set -e; cd "$(mktemp -d)"
+    npm install --silent --no-audit --no-fund playwright@1.65.1
+    npx playwright install --only-shell chromium
+    node -e "$(cat)"' <<'JS'
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  await page.setContent('<h1>ok</h1>');
+  if (await page.textContent('h1') !== 'ok' || (await page.screenshot()).length === 0) process.exit(1);
+  await browser.close();
+})().catch((error) => { console.error(error); process.exit(1); });
+JS
+}
+
 failures=0
 check() {
   local description=$1; shift
@@ -66,6 +83,7 @@ check "paperless skill uses the token of the workspace it runs in" \
 check "paperless skill refuses to run outside a workspace" \
   as agent 'cd /tmp && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "no AGENTS.md"'
 check "coding tools run" as agent 'pwsh -NoProfile -Command "exit 0" && gh --version && git --version && ssh -V'
+check "Playwright's Chromium launches as the agent" browser_launches
 check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'
 check "root cannot log in" fails as root true
 check "password logins are disabled" bash -c "docker exec $name sshd -T | grep -qx 'passwordauthentication no'"

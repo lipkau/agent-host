@@ -9,6 +9,17 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /etc/ssh/ssh_host_*
 
+# Libraries and fonts Playwright's Chromium needs, from `playwright install-deps --dry-run chromium`.
+# The agent has no root to install them. Each repo installs its own browser into the home, to match its Playwright version.
+# Left out: xvfb and xfonts-scalable (headed mode only) and the CJK, Thai and Unifont fonts.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      fonts-freefont-ttf fonts-liberation fonts-noto-color-emoji libasound2t64 libatk-bridge2.0-0t64 \
+      libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2 libfontconfig1 \
+      libfreetype6 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 \
+      libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
+ && rm -rf /var/lib/apt/lists/*
+
 # Coding tools, pinned by version and checksum. Renovate updates both pairs (see renovate.json).
 # renovate: datasource=github-release-attachments depName=PowerShell/PowerShell
 ARG PWSH_VERSION=v7.7.0

@@ -51,6 +51,13 @@ There is no Docker in the container. Never mount the Docker socket: it would giv
 | `/home` | The agent's home. |
 | `/etc/ssh/host_keys` | SSH host keys, generated on first start. |
 | `/config/authorized_keys` | Public keys allowed to log in. |
+| `/etc/agent-host/instructions` | Optional, read-only. `AGENTS.md` holds the agent's global instructions (see below). |
+
+## Global instructions
+
+Mount a folder holding an `AGENTS.md` read-only at `/etc/agent-host/instructions` to give Claude Code and Codex the same global instructions on every host of a deployment. On each start, `~/.agents/AGENTS.md` becomes a link to it, and `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md` link to `~/.agents/AGENTS.md`. A file already at one of those paths is moved aside to `<path>.orig-<timestamp>`. Mount the folder rather than the file: a mount of a single file keeps showing the old version after `git pull` replaces it, while a folder shows changes to new sessions right away.
+
+Without the mount, the image leaves those files alone. Removing the mount later leaves the links pointing at nothing, so replace them with files of your own.
 
 ## Development
 

@@ -16,12 +16,13 @@ cleanup() { docker rm -f "$name" "$second" >/dev/null 2>&1 || true; sudo rm -rf 
 trap cleanup EXIT
 
 ssh-keygen -q -t ed25519 -N '' -f "$work/id"
-mkdir -p "$work"/{home,second-home,host_keys,config}
+mkdir -p "$work"/{home,second-home,host_keys,config,instructions}
 cp "$work/id.pub" "$work/config/authorized_keys"
+echo "# global v1" >"$work/instructions/AGENTS.md"
 
-# run_host <container> <port> <home> <workspaces>
+# run_host <container> <port> <home> <workspaces> [docker run options]
 run_host() {
-  docker run -d --name "$1" --security-opt no-new-privileges:true -p "127.0.0.1:$2:22" \
+  docker run -d --name "$1" --security-opt no-new-privileges:true -p "127.0.0.1:$2:22" "${@:5}" \
     -e AGENT_WORKSPACES="$4" -e AGENT_INSTALL_CLIS=0 -e PAPERLESS_URL=https://paperless.example \
     -v "$3:/home" -v "$work/host_keys:/etc/ssh/host_keys" \
     -v "$work/config:/config:ro" "$image" >/dev/null
@@ -33,7 +34,7 @@ run_host() {
   echo "container did not become healthy" >&2
   exit 1
 }
-start() { run_host "$name" "$port" "$work/home" "$1"; }
+start() { run_host "$name" "$port" "$work/home" "$1" -v "$work/instructions:/etc/agent-host/instructions:ro"; }
 
 as() {
   local user=$1; shift
@@ -88,15 +89,22 @@ check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TEL
 check "root cannot log in" fails as root true
 check "password logins are disabled" bash -c "docker exec $name sshd -T | grep -qx 'passwordauthentication no'"
 check "local port forwarding is allowed" bash -c "docker exec $name sshd -T | grep -qx 'allowtcpforwarding local'"
+check "Claude Code and Codex read the mounted global instructions" \
+  as agent 'for f in ~/.agents/AGENTS.md ~/.codex/AGENTS.md ~/.claude/CLAUDE.md; do grep -qx "# global v1" "$f" || exit 1; done'
+# git pull replaces a changed file rather than rewriting it.
+echo "# global v2" >"$work/instructions/AGENTS.md.new" && mv "$work/instructions/AGENTS.md.new" "$work/instructions/AGENTS.md"
+check "a replaced instructions file reaches new sessions without a restart" as agent 'grep -qx "# global v2" ~/.claude/CLAUDE.md'
 
 fingerprint=$(ssh-keygen -lf "$work/host_keys/ssh_host_ed25519_key.pub")
-as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspaces/beta/AGENTS.md'
+as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspaces/beta/AGENTS.md && rm ~/.claude/CLAUDE.md && echo mine > ~/.claude/CLAUDE.md'
 docker rm -f "$name" >/dev/null
 start "alpha beta gamma"
 check "host key survives recreation" bash -c "[ \"\$(ssh-keygen -lf $work/host_keys/ssh_host_ed25519_key.pub)\" = '$fingerprint' ]"
 check "home survives recreation" as agent 'grep -qx kept ~/workspaces/alpha/marker'
 check "an edited AGENTS.md is kept" as agent 'grep -qx "# edited" ~/workspaces/beta/AGENTS.md'
 check "a new workspace is added on restart" as agent 'grep -qx "Paperless agent: gamma" ~/workspaces/gamma/AGENTS.md'
+check "a file in place of the global instructions is linked again" as agent 'grep -qx "# global v2" ~/.claude/CLAUDE.md'
+check "the file it replaced is moved aside" as agent 'grep -qx mine ~/.claude/CLAUDE.md.orig-*'
 
 docker rm -f "$name" >/dev/null
 start ""
@@ -109,6 +117,7 @@ check "a second host presents the shared host key" second_presents_shared_key
 check "a second host accepts the shared login keys" on_second true
 check "the first host keeps working beside it" as agent true
 check "a second host has its own home" on_second '[ ! -e ~/workspaces/alpha/marker ]'
+check "a host without the instructions mount gets no global instructions" on_second '[ ! -e ~/.agents/AGENTS.md ] && [ ! -L ~/.claude/CLAUDE.md ]'
 
 if ((failures > 0)); then
   docker logs "$name"

@@ -18,6 +18,28 @@ for skill in /opt/agent-host/skills/*/; do
   ln -sfn "$skill" ".claude/skills/${skill##*/}"
 done
 
+# A deployment can mount global instructions for both CLIs. Then the image owns
+# their global instruction files and links them to the mount, so an edit to the
+# mounted folder reaches every new session. A file in the way is moved aside.
+instructions=/etc/agent-host/instructions/AGENTS.md
+link_instructions() {
+  local path=$1 target=$2
+  [[ $(readlink -f "$path") == "$instructions" ]] && return
+  if [[ -e $path || -L $path ]]; then
+    local aside
+    aside=$path.orig-$(date +%Y%m%d%H%M%S)
+    mv "$path" "$aside"
+    echo "moved $path aside to $aside"
+  fi
+  mkdir -p "${path%/*}"
+  ln -s "$target" "$path"
+}
+if [[ -f $instructions ]]; then
+  link_instructions .agents/AGENTS.md "$instructions"
+  link_instructions .codex/AGENTS.md ../.agents/AGENTS.md
+  link_instructions .claude/CLAUDE.md ../.agents/AGENTS.md
+fi
+
 for workspace in ${AGENT_WORKSPACES:-}; do
   dir=workspaces/$workspace
   mkdir -p "$dir"

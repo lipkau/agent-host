@@ -1,6 +1,6 @@
 # agent-host
 
-A container for running coding agents (Claude Code, Codex) on the NAS, with one folder per workspace. The [home.lab](https://github.com/lipkau/home.lab) `agents` stack deploys it.
+A container for running coding agents (Claude Code, Codex) on the NAS, with one folder per workspace. The [docker.config](https://github.com/lipkau/docker.config) `agents` and `agents-code` stacks deploy it.
 
 Everything runs as one user, `agent`, with:
 
@@ -69,4 +69,4 @@ Without the mount, the image leaves those files alone. Removing the mount later 
 | Push to `main` | `main` and `sha-<short>` |
 | Tag `vX.Y.Z` on `main` | `X.Y.Z`, `X.Y`, `X` and `latest` |
 
-CI also lints the workflows (actionlint, zizmor) and fails on fixable critical vulnerabilities (Trivy). Published images carry provenance and an SBOM. Renovate keeps the base image and actions pinned and current, and waits 3 days after each release before proposing it. home.lab pins a release and deploys it; this repo never deploys.
+CI also lints the workflows (actionlint, zizmor) and fails on fixable critical vulnerabilities (Trivy). Published images carry provenance and an SBOM. Renovate keeps the base image and actions pinned and current, and waits 3 days after each release before proposing it. docker.config pins a release and deploys it; this repo never deploys.

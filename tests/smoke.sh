@@ -111,7 +111,7 @@ start ""
 check "starts without workspaces" as agent true
 check "a removed workspace keeps its folder" as agent 'grep -qx kept ~/workspaces/alpha/marker'
 
-# home.lab's coding host reuses the document host's SSH keys and authorized_keys.
+# docker.config's coding host reuses the document host's SSH keys and authorized_keys.
 run_host "$second" "$second_port" "$work/second-home" ""
 check "a second host presents the shared host key" second_presents_shared_key
 check "a second host accepts the shared login keys" on_second true

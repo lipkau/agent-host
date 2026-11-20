@@ -39,18 +39,18 @@ There is no Docker in the container. Never mount the Docker socket: it would giv
 
 ## Configuration
 
-| Variable | Meaning |
-|---|---|
-| `AGENT_WORKSPACES` | Optional. Workspace names, e.g. `health car`. Adding a name creates its folder on the next start; removing one leaves the folder in place. |
-| `AGENT_UID` | User and group ID of `agent`, default `2000`. Keep it fixed: it owns the files in the home. |
-| `PAPERLESS_URL` | Written to `~/.config/paperless/url` if missing. |
-| `AGENT_INSTALL_CLIS` | `0` skips installing Claude Code and Codex. |
+| Variable             | Meaning                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AGENT_WORKSPACES`   | Optional. Workspace names, e.g. `health car`. Adding a name creates its folder on the next start; removing one leaves the folder in place. |
+| `AGENT_UID`          | User and group ID of `agent`, default `2000`. Keep it fixed: it owns the files in the home.                                                |
+| `PAPERLESS_URL`      | Written to `~/.config/paperless/url` if missing.                                                                                           |
+| `AGENT_INSTALL_CLIS` | `0` skips installing Claude Code and Codex.                                                                                                |
 
-| Mount | Content |
-|---|---|
-| `/home` | The agent's home. |
-| `/etc/ssh/host_keys` | SSH host keys, generated on first start. |
-| `/config/authorized_keys` | Public keys allowed to log in. |
+| Mount                          | Content                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| `/home`                        | The agent's home.                                                                   |
+| `/etc/ssh/host_keys`           | SSH host keys, generated on first start.                                            |
+| `/config/authorized_keys`      | Public keys allowed to log in.                                                      |
 | `/etc/agent-host/instructions` | Optional, read-only. `AGENTS.md` holds the agent's global instructions (see below). |
 
 ## Global instructions
@@ -63,10 +63,10 @@ Without the mount, the image leaves those files alone. Removing the mount later 
 
 `make check` runs what CI runs: shellcheck, the image build and `tests/smoke.sh`. `make lint` needs no Docker.
 
-| Trigger | Image tags |
-|---|---|
-| Pull request | the branch name (`/` becomes `-`) and `sha-<short>` |
-| Push to `main` | `main` and `sha-<short>` |
-| Tag `vX.Y.Z` on `main` | `X.Y.Z`, `X.Y`, `X` and `latest` |
+| Trigger                | Image tags                                                |
+| ---------------------- | --------------------------------------------------------- |
+| Pull request           | the branch name (`/` becomes `-`) and `sha-<short>`       |
+| Push to `main`         | `main` and `sha-<short>`                                  |
+| Tag `vX.Y.Z` on `main` | `X.Y.Z`, `X.Y`, `X`, `vX.Y.Z`, `sha-<short>` and `latest` |
 
-CI also lints the workflows (actionlint, zizmor) and fails on fixable critical vulnerabilities (Trivy). Published images carry provenance and an SBOM. Renovate keeps the base image and actions pinned and current, and waits 3 days after each release before proposing it. docker.config pins a release and deploys it; this repo never deploys.
+CI builds and pushes the image with the shared [container-image](https://github.com/lipkau/gh-tools/tree/main/actions/container-image) action, which sets these tags. It first loads the image into the runner's Docker, runs `tests/smoke.sh` and fails on fixable critical vulnerabilities (Trivy), and pushes only after both pass. CI also lints the workflows (actionlint, zizmor), the shell scripts (shellcheck) and the Markdown (`npm run lint`, Biome). Published images carry provenance and an SBOM. Renovate keeps the base image and actions pinned and current, and waits 3 days after each release before proposing it. docker.config pins a release and deploys it; this repo never deploys.

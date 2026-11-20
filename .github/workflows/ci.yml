@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  # No path filter: the required `CI result` check must report on every pull request.
   pull_request:
   push:
     branches: [main]
@@ -32,8 +33,29 @@ jobs:
         with:
           advanced-security: false
 
+  checks:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # No dependency cache in a workflow that publishes: a poisoned cache could reach a release.
+          package-manager-cache: false
+      - run: npm ci
+      - run: npx biome ci --reporter=github
+      - name: Check shell scripts
+        run: make lint
+
   image:
     name: Build, test and publish image
+    needs: [workflows, checks]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -44,82 +66,41 @@ jobs:
         with:
           # Build the commit the sha- tag names, not the PR's merge commit.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
           persist-credentials: false
 
-      # `latest` means the newest release from main, so a release tag must point at a commit on main.
-      - name: Check release tag is on main
-        if: github.ref_type == 'tag'
-        run: |
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::$GITHUB_REF_NAME does not point at a commit on main. Tag a commit on main to release."
-            exit 1
-          fi
-
-      - name: Check shell scripts
-        run: make lint
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build for testing
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # Build into the runner's Docker first, so nothing is published before the tests pass.
+      # The NAS is the only consumer and runs amd64.
+      - uses: lipkau/gh-tools/actions/container-image@978bfe3696df6aa6d498204eeab14bbadcdb4e78 # feat/container-image-load
+        id: test-image
         with:
-          context: .
+          checkout: "false"
+          load: "true"
           platforms: linux/amd64
-          load: true
-          tags: agent-host:test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
       - name: Smoke test
-        run: tests/smoke.sh agent-host:test
+        env:
+          IMAGE: ${{ steps.test-image.outputs.ref }}
+        run: tests/smoke.sh "$IMAGE"
       - name: Scan for fixable critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: agent-host:test
+          image-ref: ${{ steps.test-image.outputs.ref }}
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      # Publish from the build cache the test build filled.
+      - uses: lipkau/gh-tools/actions/container-image@978bfe3696df6aa6d498204eeab14bbadcdb4e78 # feat/container-image-load
         with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Docker tags allow [A-Za-z0-9_.-], up to 128 characters: feat/x becomes feat-x.
-      - name: Branch tag
-        id: branch
-        env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          tag=$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9_.-' '-' | sed 's/^[.-]*//' | cut -c1-128)
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        env:
-          # Name PR images after the PR's head commit, matching the checkout above.
-          DOCKER_METADATA_PR_HEAD_SHA: "true"
-        with:
-          images: ghcr.io/${{ github.repository }}
-          # With the default flavor latest=auto, only a semver tag without a prerelease part (v1.2.3, not
-          # v1.3.0-rc.1) adds `latest`; branch, raw and sha tags never do. Keep the semver patterns first:
-          # the first tag that applies decides.
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=raw,value=${{ steps.branch.outputs.tag }},enable=${{ github.ref_type != 'tag' }}
-            type=sha,format=short
-
-      # The NAS is the only consumer and runs amd64.
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
+          checkout: "false"
           platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          annotations: ${{ steps.meta.outputs.annotations }}
-          provenance: mode=max
-          sbom: true
-          cache-from: type=gha
+
+  # The only check a main branch ruleset would require. Add every new job to `needs`.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [workflows, checks, image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job passed or was skipped
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

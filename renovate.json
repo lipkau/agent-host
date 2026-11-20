@@ -1,35 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
-  ],
-  "enabledManagers": [
-    "custom.regex",
-    "dockerfile",
-    "github-actions"
-  ],
+  "extends": ["github>lipkau/gh-tools//renovate/default"],
+  "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "npm"],
   "customManagers": [
     {
       "customType": "regex",
       "description": "Tools the Dockerfile downloads, pinned by version and checksum",
-      "managerFilePatterns": [
-        "/^Dockerfile$/"
-      ],
+      "managerFilePatterns": ["/^Dockerfile$/"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nARG \\w+_VERSION=(?<currentValue>\\S+)\\nARG \\w+_SHA256=(?<currentDigest>[0-9a-f]{64})"
       ],
       "versioningTemplate": "semver"
     }
   ],
-  "minimumReleaseAge": "3 days",
-  "pinDigests": true,
-  "automerge": false,
   "packageRules": [
     {
       "description": "Stay on the Node release line the image ships; review major upgrades first",
-      "matchUpdateTypes": [
-        "major"
-      ],
+      "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
     }
   ]

@@ -33,7 +33,7 @@ ssh -p 2222 agent@192.168.111.200 'umask 077; cat > ~/.config/paperless/agent-he
 
 ## Coding
 
-The image includes `git`, `gh` and PowerShell 7 (`pwsh`). Run coding work in a separate container from the document workspaces, with its own home and no Paperless tokens: code from repositories and their dependencies runs as `agent`, and can read everything that user can. Leave `AGENT_WORKSPACES` empty there and clone repositories into the home. Give it a GitHub credential limited to the repositories it works on, and its own `hostname`, which t3code shows as the environment's name.
+The image includes `git`, `gh` and PowerShell 7 (`pwsh`), plus the system libraries Playwright's Chromium needs. It ships no browser: each repo installs the one its Playwright version expects into the home, with `npx playwright install --only-shell chromium`. Run coding work in a separate container from the document workspaces, with its own home and no Paperless tokens: code from repositories and their dependencies runs as `agent`, and can read everything that user can. Leave `AGENT_WORKSPACES` empty there and clone repositories into the home. Give it a GitHub credential limited to the repositories it works on, and its own `hostname`, which t3code shows as the environment's name.
 
 There is no Docker in the container. Never mount the Docker socket: it would give the agent root on the host.
 

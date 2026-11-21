@@ -8,9 +8,11 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# Runs on main queue one at a time, so two merges can't claim the same release. A newer queued run
+# replaces an older one and releases its changes too: each release covers everything since the last.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
@@ -94,11 +96,68 @@ jobs:
           checkout: "false"
           platforms: linux/amd64
 
+  # A push to main that changes the image releases it. The highest release:major or release:minor
+  # label among the pull requests merged since the last release picks the bump; otherwise it's a patch.
+  release:
+    name: Release
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Create the tag and the GitHub release.
+      contents: write
+      # Read the labels of the merged pull requests.
+      pull-requests: read
+      # Start the release build.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the next version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD)
+          if git diff --quiet "$last" HEAD -- Dockerfile .dockerignore rootfs skills templates; then
+            echo "Nothing in the image changed since $last."
+            exit 0
+          fi
+          bump="patch"
+          for sha in $(git rev-list --first-parent "$last..HEAD"); do
+            labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" --jq '.[].labels[].name')
+            case $labels in
+              *release:major*) bump="major" ;;
+              *release:minor*) [ "$bump" = major ] || bump="minor" ;;
+            esac
+          done
+          IFS=. read -r major minor patch <<< "${last#v}"
+          case $bump in
+            major) tag=v$((major + 1)).0.0 ;;
+            minor) tag=v$major.$((minor + 1)).0 ;;
+            patch) tag=v$major.$minor.$((patch + 1)) ;;
+          esac
+          echo "Releasing $tag, a $bump release after $last."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # A tag created with GITHUB_TOKEN starts no workflow run, but a dispatch does. The dispatched run
+      # builds the tag, so the shared container-image action publishes the release tags.
+      - name: Tag the commit, publish the release and build it
+        if: steps.version.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+
   # The only check a main branch ruleset would require. Add every new job to `needs`.
   ci-result:
     name: CI result
     if: always()
-    needs: [workflows, checks, image]
+    needs: [workflows, checks, image, release]
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every job passed or was skipped

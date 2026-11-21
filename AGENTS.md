@@ -10,4 +10,4 @@ This image runs coding agents for several workspaces in one container, as one us
 
 Add a check to `tests/smoke.sh` for any behavior change, then run `make check` before finishing. It runs shellcheck, builds the image and runs the smoke test, the same as CI. `make lint` alone needs no Docker.
 
-Images are only published here; docker.config pins and deploys them. Release by tagging a commit on `main` as `vX.Y.Z`: that publishes `X.Y.Z`, `X.Y`, `X`, `vX.Y.Z` and `latest`.
+Images are only published here; docker.config pins and deploys them. CI releases every push to `main` that changes the image, as a patch unless a pull request merged since the last release has the `release:minor` or `release:major` label. Label a pull request that adds a feature `release:minor`, and one that breaks docker.config's setup (mounts, UIDs, variable names) `release:major`.

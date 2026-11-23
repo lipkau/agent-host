@@ -25,8 +25,8 @@ RUN apt-get update \
 ARG PWSH_VERSION=v7.7.0
 ARG PWSH_SHA256=c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb
 # renovate: datasource=github-release-attachments depName=cli/cli
-ARG GH_VERSION=v2.104.0
-ARG GH_SHA256=98cb101ad87dbbd3f6b2f2bfcbd43197ccd07643140121d8a9cfaa91eadbc24e
+ARG GH_VERSION=v2.105.0
+ARG GH_SHA256=79e7ab5db738c48777b696e374f8b428f0647debfb424f44d2f426370407fe2f
 RUN curl -fsSL -o /tmp/pwsh.tar.gz \
       "https://github.com/PowerShell/PowerShell/releases/download/${PWSH_VERSION}/powershell-${PWSH_VERSION#v}-linux-x64.tar.gz" \
  && echo "${PWSH_SHA256}  /tmp/pwsh.tar.gz" | sha256sum -c - \

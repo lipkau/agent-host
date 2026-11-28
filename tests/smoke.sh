@@ -18,7 +18,8 @@ trap cleanup EXIT
 ssh-keygen -q -t ed25519 -N '' -f "$work/id"
 mkdir -p "$work"/{home,second-home,host_keys,config,instructions}
 cp "$work/id.pub" "$work/config/authorized_keys"
-echo "# global v1" >"$work/instructions/AGENTS.md"
+# Quotes and a backslash check that Codex's TOML string keeps the file as it is.
+printf '# host v1\nsay "hi" \\ there\n' >"$work/instructions/AGENTS.md"
 
 # run_host <container> <port> <home> <workspaces> [docker run options]
 run_host() {
@@ -89,22 +90,25 @@ check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TEL
 check "root cannot log in" fails as root true
 check "password logins are disabled" bash -c "docker exec $name sshd -T | grep -qx 'passwordauthentication no'"
 check "local port forwarding is allowed" bash -c "docker exec $name sshd -T | grep -qx 'allowtcpforwarding local'"
-check "Claude Code and Codex read the mounted global instructions" \
-  as agent 'for f in ~/.agents/AGENTS.md ~/.codex/AGENTS.md ~/.claude/CLAUDE.md; do grep -qx "# global v1" "$f" || exit 1; done'
+codex_instructions='python3 -c "import tomllib; print(tomllib.load(open(\"/etc/codex/config.toml\", \"rb\"))[\"developer_instructions\"], end=\"\")"'
+check "Claude Code reads the host instructions" as agent 'cmp /etc/claude-code/CLAUDE.md /etc/agent-host/instructions/AGENTS.md'
+check "Codex reads the host instructions" as agent "[ \"\$($codex_instructions)\" = \"\$(cat /etc/agent-host/instructions/AGENTS.md)\" ]"
+check "the agent cannot change Codex's host instructions" fails as agent 'echo x >>/etc/codex/config.toml'
+check "the user's own global instructions are left alone" as agent '[ ! -e ~/.agents/AGENTS.md ] && [ ! -e ~/.claude/CLAUDE.md ] && [ ! -e ~/.codex/AGENTS.md ]'
 # git pull replaces a changed file rather than rewriting it.
-echo "# global v2" >"$work/instructions/AGENTS.md.new" && mv "$work/instructions/AGENTS.md.new" "$work/instructions/AGENTS.md"
-check "a replaced instructions file reaches new sessions without a restart" as agent 'grep -qx "# global v2" ~/.claude/CLAUDE.md'
+echo "# host v2" >"$work/instructions/AGENTS.md.new" && mv "$work/instructions/AGENTS.md.new" "$work/instructions/AGENTS.md"
+check "a replaced instructions file reaches Claude Code without a restart" as agent 'grep -qx "# host v2" /etc/claude-code/CLAUDE.md'
 
 fingerprint=$(ssh-keygen -lf "$work/host_keys/ssh_host_ed25519_key.pub")
-as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspaces/beta/AGENTS.md && rm ~/.claude/CLAUDE.md && echo mine > ~/.claude/CLAUDE.md'
+as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspaces/beta/AGENTS.md && echo mine > ~/.claude/CLAUDE.md'
 docker rm -f "$name" >/dev/null
 start "alpha beta gamma"
 check "host key survives recreation" bash -c "[ \"\$(ssh-keygen -lf $work/host_keys/ssh_host_ed25519_key.pub)\" = '$fingerprint' ]"
 check "home survives recreation" as agent 'grep -qx kept ~/workspaces/alpha/marker'
 check "an edited AGENTS.md is kept" as agent 'grep -qx "# edited" ~/workspaces/beta/AGENTS.md'
 check "a new workspace is added on restart" as agent 'grep -qx "Paperless agent: gamma" ~/workspaces/gamma/AGENTS.md'
-check "a file in place of the global instructions is linked again" as agent 'grep -qx "# global v2" ~/.claude/CLAUDE.md'
-check "the file it replaced is moved aside" as agent 'grep -qx mine ~/.claude/CLAUDE.md.orig-*'
+check "a replaced instructions file reaches Codex after a restart" as agent "[ \"\$($codex_instructions)\" = '# host v2' ]"
+check "the user's own CLAUDE.md is kept" as agent 'grep -qx mine ~/.claude/CLAUDE.md'
 
 docker rm -f "$name" >/dev/null
 start ""
@@ -117,7 +121,7 @@ check "a second host presents the shared host key" second_presents_shared_key
 check "a second host accepts the shared login keys" on_second true
 check "the first host keeps working beside it" as agent true
 check "a second host has its own home" on_second '[ ! -e ~/workspaces/alpha/marker ]'
-check "a host without the instructions mount gets no global instructions" on_second '[ ! -e ~/.agents/AGENTS.md ] && [ ! -L ~/.claude/CLAUDE.md ]'
+check "a host without the instructions mount gets no host instructions" on_second '[ ! -e /etc/claude-code/CLAUDE.md ] && [ ! -e /etc/codex/config.toml ]'
 
 if ((failures > 0)); then
   docker logs "$name"

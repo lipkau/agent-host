@@ -10,6 +10,7 @@
 #   /home                   holds the agent's home, created here if missing
 #   /etc/ssh/host_keys      persistent SSH host keys, generated if missing
 #   /config/authorized_keys public keys allowed to log in as the agent
+#   /etc/agent-host/instructions  AGENTS.md with instructions for every agent on this host (optional)
 set -euo pipefail
 
 log() { echo "agent-host: $*"; }
@@ -45,6 +46,21 @@ if [[ ! -d $home ]]; then
 fi
 chown agent:agent "$home"
 chmod 700 "$home"
+
+# Host instructions go into each CLI's system-wide layer, which both read on top of
+# the user's own global instructions in the home. Removed again when the mount goes,
+# since a restarted container keeps its writable layer.
+instructions=/etc/agent-host/instructions/AGENTS.md
+if [[ -f $instructions ]]; then
+  mkdir -p /etc/claude-code /etc/codex
+  # A link, so a file that git pull replaces reaches new sessions without a restart.
+  ln -sfn "$instructions" /etc/claude-code/CLAUDE.md
+  # Codex has no system instructions file, only a config string, so edits need a restart.
+  # A JSON string from jq is also a valid TOML basic string.
+  printf 'developer_instructions = %s\n' "$(jq -Rs . "$instructions")" >/etc/codex/config.toml
+else
+  rm -f /etc/claude-code/CLAUDE.md /etc/codex/config.toml
+fi
 
 log "provisioning workspaces: ${workspaces:-none}"
 runuser -u agent -- env HOME="$home" USER=agent AGENT_WORKSPACES="$workspaces" \

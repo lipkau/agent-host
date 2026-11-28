@@ -46,18 +46,23 @@ There is no Docker in the container. Never mount the Docker socket: it would giv
 | `PAPERLESS_URL`      | Written to `~/.config/paperless/url` if missing.                                                                                           |
 | `AGENT_INSTALL_CLIS` | `0` skips installing Claude Code and Codex.                                                                                                |
 
-| Mount                          | Content                                                                             |
-| ------------------------------ | ----------------------------------------------------------------------------------- |
-| `/home`                        | The agent's home.                                                                   |
-| `/etc/ssh/host_keys`           | SSH host keys, generated on first start.                                            |
-| `/config/authorized_keys`      | Public keys allowed to log in.                                                      |
-| `/etc/agent-host/instructions` | Optional, read-only. `AGENTS.md` holds the agent's global instructions (see below). |
+| Mount                          | Content                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `/home`                        | The agent's home.                                                                            |
+| `/etc/ssh/host_keys`           | SSH host keys, generated on first start.                                                     |
+| `/config/authorized_keys`      | Public keys allowed to log in.                                                               |
+| `/etc/agent-host/instructions` | Optional, read-only. `AGENTS.md` holds instructions for every agent on the host (see below). |
 
-## Global instructions
+## Instructions
 
-Mount a folder holding an `AGENTS.md` read-only at `/etc/agent-host/instructions` to give Claude Code and Codex the same global instructions on every host of a deployment. On each start, `~/.agents/AGENTS.md` becomes a link to it, and `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md` link to `~/.agents/AGENTS.md`. A file already at one of those paths is moved aside to `<path>.orig-<timestamp>`. Mount the folder rather than the file: a mount of a single file keeps showing the old version after `git pull` replaces it, while a folder shows changes to new sessions right away.
+The home holds your own global instructions, the same as on any other machine: `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, for example linked from a dotfiles clone. The image never touches them.
 
-Without the mount, the image leaves those files alone. Removing the mount later leaves the links pointing at nothing, so replace them with files of your own.
+For instructions about the host itself, such as which ports reach the LAN, mount a folder holding an `AGENTS.md` read-only at `/etc/agent-host/instructions`. Both CLIs read it on top of your own, from their system-wide layers:
+
+- Claude Code: `/etc/claude-code/CLAUDE.md`, a link to the file. A changed file reaches new sessions right away.
+- Codex: `developer_instructions` in `/etc/codex/config.toml`, a copy of the file made on each start. A changed file needs a container restart. A `developer_instructions` in `~/.codex/config.toml` replaces it.
+
+Mount the folder rather than the file: a mount of a single file keeps showing the old version after `git pull` replaces it. Without the mount, the image removes both system files on start.
 
 ## Development
 

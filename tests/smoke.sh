@@ -83,7 +83,7 @@ check "paperless skill uses the token of the workspace it runs in" \
   as agent 'mkdir -p ~/workspaces/beta/sub && cd ~/workspaces/beta/sub && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "agent-beta.token"'
 check "paperless skill refuses to run outside a workspace" \
   as agent 'cd /tmp && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "no AGENTS.md"'
-check "coding tools run" as agent 'pwsh -NoProfile -Command "exit 0" && gh --version && git --version && ssh -V'
+check "coding tools run" as agent 'pwsh -NoProfile -Command "exit 0" && gh --version && git --version && ssh -V && c++ --version'
 check "Playwright's Chromium launches as the agent" browser_launches
 check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'
 check "root cannot log in" fails as root true

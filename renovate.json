@@ -12,12 +12,5 @@
       ],
       "versioningTemplate": "semver"
     }
-  ],
-  "packageRules": [
-    {
-      "description": "Stay on the Node release line the image ships; review major upgrades first",
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true
-    }
   ]
 }

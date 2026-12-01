@@ -1,7 +1,7 @@
 # Contributing
 
 Run `make check` to lint the shell scripts, build the image and smoke-test it. For changes to
-the workflows or Markdown, CI also runs actionlint, zizmor and Biome.
+the workflows or Markdown, CI also runs jactionlint, zizmor and Biome.
 
 ## Release classification
 

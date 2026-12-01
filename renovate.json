@@ -1,6 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>lipkau/gh-tools//renovate/default"],
+  "extends": [
+    "github>lipkau/gh-tools//renovate/default",
+    "github>lipkau/gh-tools//renovate/container-release"
+  ],
   "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "npm"],
   "customManagers": [
     {
@@ -11,6 +14,23 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nARG \\w+_VERSION=(?<currentValue>\\S+)\\nARG \\w+_SHA256=(?<currentDigest>[0-9a-f]{64})"
       ],
       "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Classify compatible updates to tools shipped in the image",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["Dockerfile"],
+      "matchUpdateTypes": ["patch", "digest", "pin", "pinDigest"],
+      "addLabels": ["release:patch"]
+    },
+    {
+      "description": "Review compatibility when a shipped tool changes its supported behavior",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["Dockerfile"],
+      "matchUpdateTypes": ["minor", "major", "replacement", "rollback", "bump"],
+      "addLabels": ["release:review"],
+      "automerge": false
     }
   ]
 }

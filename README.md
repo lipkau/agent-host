@@ -68,12 +68,15 @@ Mount the folder rather than the file: a mount of a single file keeps showing th
 
 `make check` runs what CI runs: shellcheck, the image build and `tests/smoke.sh`. `make lint` needs no Docker.
 
-| Trigger                | Image tags                                                |
-| ---------------------- | --------------------------------------------------------- |
-| Pull request           | the branch name (`/` becomes `-`) and `sha-<short>`       |
-| Push to `main`         | `main` and `sha-<short>`                                  |
-| Tag `vX.Y.Z` on `main` | `X.Y.Z`, `X.Y`, `X`, `vX.Y.Z`, `sha-<short>` and `latest` |
+| Build                   | Image tags                          |
+| ----------------------- | ----------------------------------- |
+| Pull request            | `pr-<number>` and `sha-<commit>`    |
+| Successful `main` build | `latest`, `main` and `sha-<commit>` |
+| Versioned release       | `vX.Y.Z`, `X.Y.Z`, `X.Y` and `X`    |
 
-Releases are automatic. When a push to `main` changes the image (`Dockerfile`, `.dockerignore`, `rootfs/`, `skills/` or `templates/`), CI creates the next `vX.Y.Z` tag and its GitHub release, then builds the tag. A release is a patch unless a pull request merged since the last one has the `release:minor` or `release:major` label. Pushing a `vX.Y.Z` tag by hand still releases that commit. If a release exists without its image, build it with `gh workflow run ci.yml --ref vX.Y.Z`.
+CI automatically releases shipped changes once they have explicit compatibility labels. It
+promotes the digest already built on `main`. The two exact version tags keep that digest.
+Preview images are eligible for deletion seven days after publication. The next successful
+daily cleanup removes them. See [Contributing](CONTRIBUTING.md) for labels and recovery.
 
-CI builds and pushes the image with the shared [container-image](https://github.com/lipkau/gh-tools/tree/main/actions/container-image) action, which sets these tags. It first loads the image into the runner's Docker, runs `tests/smoke.sh` and fails on fixable critical vulnerabilities (Trivy), and pushes only after both pass. CI also lints the workflows (actionlint, zizmor), the shell scripts (shellcheck) and the Markdown (`npm run lint`, Biome). Published images carry provenance and an SBOM. Renovate keeps the base image and actions pinned and current, and waits 3 days after each release before proposing it. docker.config pins a release and deploys it; this repo never deploys.
+CI builds and pushes the image with the shared [container-image](https://github.com/lipkau/gh-tools/tree/main/actions/container-image) action, which sets these tags. It first loads the image into the runner's Docker, runs `tests/smoke.sh` and fails on fixable critical vulnerabilities (Trivy), and pushes only after both pass. CI also lints the workflows (actionlint, zizmor), the shell scripts (shellcheck) and the Markdown (`npm run lint`, Biome). Published images carry provenance and an SBOM. Renovate proposes updates to the base image, tools and actions. docker.config pins and deploys the versioned image.

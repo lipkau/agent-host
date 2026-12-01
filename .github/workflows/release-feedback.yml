@@ -1,7 +1,8 @@
 name: Release feedback
 
 on:
-  workflow_run:
+  # The pinned workflow reads GitHub run metadata and never checks out PR code.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI]
     types: [completed]
 

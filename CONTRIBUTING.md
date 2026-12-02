@@ -14,6 +14,10 @@ shipped image. Explain the compatibility impact in the PR and apply exactly one 
 | `release:minor` | Compatible additions, such as shipping a new command                                                   |
 | `release:major` | Changes that require an existing deployment to change, such as a new required mount or a different UID |
 
+Renovate merges compatible updates without a PR. Instead of a label, its commit carries a
+`Release: patch` trailer, which a rule in `renovate.json` sets alongside `release:patch`. A
+shipped update without one fails CI on its `renovate/` branch, and Renovate opens a PR for it.
+
 Review the diff when Renovate applies `release:review`. Replace the marker with the level
 that fits the compatibility impact. Leave the PR unlabeled and ask if the right level is unclear.
 

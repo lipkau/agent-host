@@ -4,6 +4,7 @@
     "github>lipkau/gh-tools//renovate/default",
     "github>lipkau/gh-tools//renovate/container-release"
   ],
+  "automergeType": "branch",
   "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "npm"],
   "customManagers": [
     {
@@ -22,7 +23,8 @@
       "matchManagers": ["custom.regex"],
       "matchFileNames": ["Dockerfile"],
       "matchUpdateTypes": ["patch", "digest", "pin", "pinDigest"],
-      "addLabels": ["release:patch"]
+      "addLabels": ["release:patch"],
+      "commitBody": "Release: patch"
     },
     {
       "description": "Review compatibility when a shipped tool changes its supported behavior",

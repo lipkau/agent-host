@@ -18,7 +18,7 @@ permissions: {}
 jobs:
   release-check:
     name: Classify release changes
-    uses: lipkau/gh-tools/.github/workflows/release-check.yml@955cc1bcd28ad4ba59a63c44c7cf534c8246e9dd # feat/renovate-automerge
+    uses: lipkau/gh-tools/.github/workflows/release-check.yml@7301a01e9f4bff0b62d44358228685d743e5c295 # container-image/v2.1.0
     permissions:
       contents: read
       pull-requests: read
@@ -90,7 +90,7 @@ jobs:
 
       # Build into the runner's Docker first, so nothing is published before the tests pass.
       # The NAS is the only consumer and runs amd64.
-      - uses: lipkau/gh-tools/actions/container-image@921da4ce45fe4c7523673815d14b6fd04372d19c # container-image/v2.0.1
+      - uses: lipkau/gh-tools/actions/container-image@7301a01e9f4bff0b62d44358228685d743e5c295 # container-image/v2.1.0
         id: test-image
         with:
           checkout: "false"
@@ -110,7 +110,7 @@ jobs:
           exit-code: "1"
 
       # Publish from the build cache the test build filled.
-      - uses: lipkau/gh-tools/actions/container-image@921da4ce45fe4c7523673815d14b6fd04372d19c # container-image/v2.0.1
+      - uses: lipkau/gh-tools/actions/container-image@7301a01e9f4bff0b62d44358228685d743e5c295 # container-image/v2.1.0
         id: publish
         with:
           checkout: "false"
@@ -121,7 +121,7 @@ jobs:
     name: Release image
     if: github.ref == 'refs/heads/main'
     needs: [image, release-check]
-    uses: lipkau/gh-tools/.github/workflows/release-container.yml@955cc1bcd28ad4ba59a63c44c7cf534c8246e9dd # feat/renovate-automerge
+    uses: lipkau/gh-tools/.github/workflows/release-container.yml@7301a01e9f4bff0b62d44358228685d743e5c295 # container-image/v2.1.0
     permissions:
       contents: write
       packages: write

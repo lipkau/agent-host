@@ -4,8 +4,8 @@ FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      bash-completion ca-certificates curl g++ git jq less libicu76 openssh-client openssh-server \
-      poppler-utils procps python3 python3-yaml ripgrep tini tzdata unzip xz-utils \
+      bash-completion ca-certificates curl g++ git jq less libicu76 make openssh-client openssh-server \
+      poppler-utils procps python3 python3-venv python3-yaml ripgrep shellcheck tini tzdata unzip xz-utils \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /etc/ssh/ssh_host_*
 
@@ -39,6 +39,11 @@ RUN curl -fsSL -o /tmp/pwsh.tar.gz \
  && echo "${GH_SHA256}  /tmp/gh.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/gh.tar.gz -C /usr/local --strip-components=1 --wildcards '*/bin/gh' \
  && rm -f /tmp/pwsh.tar.gz /tmp/gh.tar.gz
+
+# Go from the official image, so Renovate moves its tag and digest together; Go publishes no checksums Renovate reads.
+# Linked into /usr/local/bin because SSH sessions don't get the image's ENV PATH.
+COPY --from=golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 /usr/local/go /usr/local/go
+RUN ln -s /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
 
 COPY rootfs/ /
 COPY skills/ /opt/agent-host/skills/

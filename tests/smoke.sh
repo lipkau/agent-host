@@ -85,6 +85,8 @@ check "paperless skill uses the token of the workspace it runs in" \
 check "paperless skill refuses to run outside a workspace" \
   as agent 'cd /tmp && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "no AGENTS.md"'
 check "coding tools run" as agent 'pwsh -NoProfile -Command "exit 0" && gh --version && git --version && ssh -V && c++ --version && python3 -c "import yaml"'
+check "build tools run" as agent 'make --version && shellcheck --version && go version && echo "package p" | gofmt'
+check "Python creates virtual environments with pip" as agent 'v=$(mktemp -d) && python3 -m venv "$v" && "$v/bin/pip" --version'
 check "Playwright's Chromium launches as the agent" browser_launches
 check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'
 check "root cannot log in" fails as root true

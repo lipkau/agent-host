@@ -22,8 +22,8 @@ RUN apt-get update \
 
 # Coding tools, pinned by version and checksum. Renovate updates both pairs (see renovate.json).
 # renovate: datasource=github-release-attachments depName=PowerShell/PowerShell
-ARG PWSH_VERSION=v7.7.0
-ARG PWSH_SHA256=c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb
+ARG PWSH_VERSION=v7.7.1
+ARG PWSH_SHA256=a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb
 # renovate: datasource=github-release-attachments depName=cli/cli
 ARG GH_VERSION=v2.106.1
 ARG GH_SHA256=1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d

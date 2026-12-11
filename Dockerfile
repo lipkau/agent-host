@@ -9,6 +9,12 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /etc/ssh/ssh_host_*
 
+# Ruby for Jekyll sites built for GitHub Pages. Trixie's default Ruby is 3.3, the series Pages runs.
+# ruby-dev lets Bundler compile native gems; gems go into the home (GEM_HOME in /etc/security/pam_env.conf).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ruby ruby-bundler ruby-dev \
+ && rm -rf /var/lib/apt/lists/*
+
 # Libraries and fonts Playwright's Chromium needs, from `playwright install-deps --dry-run chromium`.
 # The agent has no root to install them. Each repo installs its own browser into the home, to match its Playwright version.
 # Left out: xvfb and xfonts-scalable (headed mode only) and the CJK, Thai and Unifont fonts.

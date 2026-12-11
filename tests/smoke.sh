@@ -65,6 +65,15 @@ const { chromium } = require('playwright');
 JS
 }
 
+# Build a site with GitHub Pages' Jekyll; its gems include native extensions.
+jekyll_builds() {
+  as agent 'set -e; cd "$(mktemp -d)"
+    printf "%s\n" "source \"https://rubygems.org\"" "gem \"jekyll\", \"3.10.0\"" >Gemfile
+    printf "%s\n" --- --- "<p>{{ 1 | plus: 1 }}</p>" >index.html
+    bundle install --quiet && bundle exec jekyll build --quiet
+    grep -qx "<p>2</p>" _site/index.html && [ -d ~/.local/share/gem/gems ]'
+}
+
 failures=0
 check() {
   local description=$1; shift
@@ -87,6 +96,8 @@ check "paperless skill refuses to run outside a workspace" \
 check "coding tools run" as agent 'pwsh -NoProfile -Command "exit 0" && gh --version && git --version && ssh -V && c++ --version && python3 -c "import yaml"'
 check "build tools run" as agent 'make --version && shellcheck --version && go version && echo "package p" | gofmt'
 check "Python creates virtual environments with pip" as agent 'v=$(mktemp -d) && python3 -m venv "$v" && "$v/bin/pip" --version'
+check "Ruby is 3.3, the series GitHub Pages runs" as agent 'ruby -e "exit RUBY_VERSION.start_with?(%q(3.3.))"'
+check "Jekyll builds a site with gems installed into the home" jekyll_builds
 check "Playwright's Chromium launches as the agent" browser_launches
 check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'
 check "root cannot log in" fails as root true

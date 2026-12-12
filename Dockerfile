@@ -15,6 +15,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ruby ruby-bundler ruby-dev \
  && rm -rf /var/lib/apt/lists/*
 
+# libGL for OpenCascade-based CAD in Python (build123d, CadQuery): their OCP wheels link it even when
+# nothing is drawn. libgl1 depends on Mesa, which also lets OpenGL render without a display.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgl1 \
+ && rm -rf /var/lib/apt/lists/*
+
 # Libraries and fonts Playwright's Chromium needs, from `playwright install-deps --dry-run chromium`.
 # The agent has no root to install them. Each repo installs its own browser into the home, to match its Playwright version.
 # Left out: xvfb and xfonts-scalable (headed mode only) and the CJK, Thai and Unifont fonts.

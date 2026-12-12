@@ -97,6 +97,7 @@ check "coding tools run" as agent 'pwsh -NoProfile -Command "exit 0" && gh --ver
 check "build tools run" as agent 'make --version && shellcheck --version && go version && echo "package p" | gofmt'
 check "Python creates virtual environments with pip" as agent 'v=$(mktemp -d) && python3 -m venv "$v" && "$v/bin/pip" --version'
 check "Ruby is 3.3, the series GitHub Pages runs" as agent 'ruby -e "exit RUBY_VERSION.start_with?(%q(3.3.))"'
+check "libGL loads, for OpenCascade CAD wheels" as agent 'python3 -c "import ctypes; ctypes.CDLL(\"libGL.so.1\")"'
 check "Jekyll builds a site with gems installed into the home" jekyll_builds
 check "Playwright's Chromium launches as the agent" browser_launches
 check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'

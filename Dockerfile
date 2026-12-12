@@ -39,6 +39,10 @@ ARG PWSH_SHA256=a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb
 # renovate: datasource=github-release-attachments depName=cli/cli
 ARG GH_VERSION=v2.106.1
 ARG GH_SHA256=1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d
+# Deno: the JavaScript runtime yt-dlp needs for YouTube, which no longer serves most formats without one.
+# renovate: datasource=github-release-attachments depName=denoland/deno
+ARG DENO_VERSION=v2.9.9
+ARG DENO_SHA256=96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909
 RUN curl -fsSL -o /tmp/pwsh.tar.gz \
       "https://github.com/PowerShell/PowerShell/releases/download/${PWSH_VERSION}/powershell-${PWSH_VERSION#v}-linux-x64.tar.gz" \
  && echo "${PWSH_SHA256}  /tmp/pwsh.tar.gz" | sha256sum -c - \
@@ -50,7 +54,12 @@ RUN curl -fsSL -o /tmp/pwsh.tar.gz \
       "https://github.com/cli/cli/releases/download/${GH_VERSION}/gh_${GH_VERSION#v}_linux_amd64.tar.gz" \
  && echo "${GH_SHA256}  /tmp/gh.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/gh.tar.gz -C /usr/local --strip-components=1 --wildcards '*/bin/gh' \
- && rm -f /tmp/pwsh.tar.gz /tmp/gh.tar.gz
+ && curl -fsSL -o /tmp/deno.zip \
+      "https://github.com/denoland/deno/releases/download/${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip" \
+ && echo "${DENO_SHA256}  /tmp/deno.zip" | sha256sum -c - \
+ && unzip -q /tmp/deno.zip deno -d /usr/local/bin \
+ && chmod 755 /usr/local/bin/deno \
+ && rm -f /tmp/pwsh.tar.gz /tmp/gh.tar.gz /tmp/deno.zip
 
 # Go from the official image, so Renovate moves its tag and digest together; Go publishes no checksums Renovate reads.
 # Linked into /usr/local/bin because SSH sessions don't get the image's ENV PATH.

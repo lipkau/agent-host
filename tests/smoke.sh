@@ -94,7 +94,7 @@ check "paperless skill uses the token of the workspace it runs in" \
 check "paperless skill refuses to run outside a workspace" \
   as agent 'cd /tmp && ~/.claude/skills/paperless/paperless.sh meta 2>&1 | grep -q "no AGENTS.md"'
 check "coding tools run" as agent 'pwsh -NoProfile -Command "exit 0" && gh --version && git --version && ssh -V && c++ --version && python3 -c "import yaml"'
-check "build tools run" as agent 'make --version && shellcheck --version && go version && echo "package p" | gofmt'
+check "build tools run" as agent 'make --version && shellcheck --version && go version && echo "package p" | gofmt && deno --version'
 check "Python creates virtual environments with pip" as agent 'v=$(mktemp -d) && python3 -m venv "$v" && "$v/bin/pip" --version'
 check "Ruby is 3.3, the series GitHub Pages runs" as agent 'ruby -e "exit RUBY_VERSION.start_with?(%q(3.3.))"'
 check "libGL loads, for OpenCascade CAD wheels" as agent 'python3 -c "import ctypes; ctypes.CDLL(\"libGL.so.1\")"'

@@ -4,7 +4,6 @@
     "github>lipkau/gh-tools//renovate/default",
     "github>lipkau/gh-tools//renovate/container-release"
   ],
-  "automergeType": "branch",
   "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "npm"],
   "customManagers": [
     {

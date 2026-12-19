@@ -63,7 +63,7 @@ RUN curl -fsSL -o /tmp/pwsh.tar.gz \
 
 # Go from the official image, so Renovate moves its tag and digest together; Go publishes no checksums Renovate reads.
 # Linked into /usr/local/bin because SSH sessions don't get the image's ENV PATH.
-COPY --from=golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c /usr/local/go /usr/local/go
+COPY --from=golang:1.27.5-trixie@sha256:7431b4b97b9492df0caa432bb1ea7f2c82c7018d2f7a19ae682695d521b74ac2 /usr/local/go /usr/local/go
 RUN ln -s /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
 
 COPY rootfs/ /

@@ -7,13 +7,16 @@ Everything runs as one user, `agent`, with:
 - a private home (`700`);
 - `~/workspaces/<name>` for each workspace in `AGENT_WORKSPACES`, with an `AGENTS.md` (and a `CLAUDE.md` link to it) naming the workspace's Paperless agent;
 - the skills from `skills/`, linked for Claude Code and Codex;
-- Claude Code and Codex, installed into the home on first start, updating themselves afterwards.
+- Claude Code and Codex, installed into the home on first start, updating themselves afterwards;
+- with `AGENT_T3_SERVER=1`, the t3code server, started with the container (see [t3code server](#t3code-server)).
 
 Workspaces are separated by convention only. Each `AGENTS.md` tells the agent to stay in its folder, and the `paperless` skill uses the token of the workspace it runs in. Nothing stops an agent from reading another workspace's files or tokens. The hard boundary is Paperless itself: agents can only ever see documents tagged for one of the agent users.
 
 ## Connecting
 
 SSH accepts only the keys in `/config/authorized_keys`, as `agent`. Password and root logins are disabled. In t3code, add one SSH environment: **Settings → Environments → Add environment → SSH**, `agent@<nas>:<port>`. Then add each `~/workspaces/<name>` folder as a project.
+
+The connection keeps working across image updates and container restarts: the app signs in over SSH, and t3code keeps the server's identity and sign-ins in `~/.t3` in the home.
 
 Sign in to Claude Code and Codex once, over SSH:
 
@@ -22,6 +25,14 @@ ssh -p 2222 agent@192.168.111.200
 claude    # then /login and follow the sign-in link
 codex login --device-auth
 ```
+
+## t3code server
+
+Without `AGENT_T3_SERVER`, the first t3code app to connect after a restart starts the server, at the version that app ships with. An app still on an older version can start an older server than the home ran before. A running server also stays at its version until it stops, even after the app updates.
+
+With `AGENT_T3_SERVER=1`, the container runs the server from its start, under t3code's own service launcher, the program `t3 service install` would run from a systemd unit. Every app then connects to that server instead of starting its own. To update it, update the server from the t3code app: the launcher downloads the new version into `~/.t3` and switches to it, and the next start keeps that version. The first start installs the current t3code release with [t3.codes/install.sh](https://t3.codes/install.sh), and retries every minute while that fails.
+
+The server listens on `127.0.0.1:3773` only, so it is reachable only through an app's SSH tunnel. Its log is `~/.t3/userdata/logs/boot-service.log`.
 
 ## Paperless
 
@@ -45,6 +56,7 @@ There is no Docker in the container. Never mount the Docker socket: it would giv
 | `AGENT_UID`          | User and group ID of `agent`, default `2000`. Keep it fixed: it owns the files in the home.                                                |
 | `PAPERLESS_URL`      | Written to `~/.config/paperless/url` if missing.                                                                                           |
 | `AGENT_INSTALL_CLIS` | `0` skips installing Claude Code and Codex.                                                                                                |
+| `AGENT_T3_SERVER`    | `1` runs the t3code server from the container's start (see [t3code server](#t3code-server)). Default `0`.                                  |
 
 | Mount                          | Content                                                                                      |
 | ------------------------------ | -------------------------------------------------------------------------------------------- |

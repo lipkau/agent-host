@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Runs as the agent user for as long as the container runs, when AGENT_T3_SERVER=1.
+# Keeps t3code's own service launcher running: the job `t3 service install` gives a
+# systemd user unit, and this container has no systemd. The launcher starts the server
+# from the runtime it selected in ~/.t3. When the t3code app updates the server, the
+# launcher downloads and switches to the new runtime itself.
+#
+# Started with the container, the server is up before any app connects, so every app
+# attaches to it. Otherwise the first app to connect starts the t3 version it ships with,
+# which can be older than the one the home already runs.
+set -uo pipefail
+
+log() { echo "t3-server: $*"; }
+
+# Agent sessions inherit the server's environment, so give it what sshd's PAM gives an
+# SSH session: /etc/environment and /etc/security/pam_env.conf.
+set -a
+# shellcheck source=/dev/null
+. /etc/environment
+set +a
+export GEM_HOME=$HOME/.local/share/gem
+export PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games
+
+export T3CODE_HOME=$HOME/.t3
+# Loopback only: apps reach it through their SSH tunnel. A t3 service listens on the LAN
+# unless told otherwise, and this container can have its own address on it.
+export T3CODE_HOST=127.0.0.1 T3CODE_PORT=3773 T3CODE_LAN=false T3CODE_NO_BROWSER=1
+versions=$T3CODE_HOME/runtime/versions
+logs=$T3CODE_HOME/userdata/logs
+
+# The layout t3's installer and launcher share: a version is usable once it is marked complete.
+complete() {
+  [[ -n $1 && -x $versions/$1/t3 && $(cat "$versions/$1/.install-complete" 2>/dev/null) == "$1" ]]
+}
+
+# The runtime the launcher selected last, else the newest complete one.
+runtime() {
+  local version candidate
+  version=$(jq -r '.activeVersion // empty' "$T3CODE_HOME/runtime/service-state.json" 2>/dev/null)
+  if ! complete "$version"; then
+    version=
+    while read -r candidate; do
+      complete "$candidate" && version=$candidate
+    done < <(find "$versions" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -V)
+  fi
+  [[ -n $version ]] && echo "$versions/$version/t3"
+}
+
+while true; do
+  if ! t3=$(runtime); then
+    log "installing t3code"
+    if ! curl -fsSL https://t3.codes/install.sh | sh; then
+      log "installing t3code failed; retrying in a minute"
+      sleep 60
+      continue
+    fi
+    t3=$(runtime) || { log "no t3code runtime after installing; retrying in a minute"; sleep 60; continue; }
+  fi
+  mkdir -p "$logs"
+  log "starting ${t3%/t3}"
+  "$t3" __service-launcher --base-dir "$T3CODE_HOME" --log-file "$logs/boot-service.log"
+  log "launcher exited with status $?; see $logs/boot-service.log. Restarting in 5 seconds"
+  sleep 5
+done

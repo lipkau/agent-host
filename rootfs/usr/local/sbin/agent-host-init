@@ -6,6 +6,7 @@
 #   AGENT_UID           user and group id of the "agent" user (default 2000)
 #   PAPERLESS_URL       written to ~/.config/paperless/url if missing (optional)
 #   AGENT_INSTALL_CLIS  set to 0 to skip installing Claude Code and Codex (default 1)
+#   AGENT_T3_SERVER     set to 1 to run the t3code server from the container's start (default 0)
 # Mounts:
 #   /home                   holds the agent's home, created here if missing
 #   /etc/ssh/host_keys      persistent SSH host keys, generated if missing
@@ -66,6 +67,14 @@ log "provisioning workspaces: ${workspaces:-none}"
 runuser -u agent -- env HOME="$home" USER=agent AGENT_WORKSPACES="$workspaces" \
   PAPERLESS_URL="${PAPERLESS_URL:-}" AGENT_INSTALL_CLIS="${AGENT_INSTALL_CLIS:-1}" \
   /usr/local/lib/agent-host/provision-user || log "provisioning failed; see above"
+
+if [[ ${AGENT_T3_SERVER:-0} == 1 ]]; then
+  log "starting the t3code server"
+  # A clean environment: the container's variables are not the agent's. The subshell
+  # hands the loop to tini, which reaps it, instead of to sshd.
+  (runuser -u agent -- env -i HOME="$home" USER=agent LOGNAME=agent SHELL=/bin/bash \
+    LANG="${LANG:-C.UTF-8}" TZ="${TZ:-}" /usr/local/lib/agent-host/t3-server &)
+fi
 
 log "starting sshd"
 exec /usr/sbin/sshd -D -e

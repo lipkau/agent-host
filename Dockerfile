@@ -37,8 +37,8 @@ RUN apt-get update \
 ARG PWSH_VERSION=v7.7.1
 ARG PWSH_SHA256=a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb
 # renovate: datasource=github-release-attachments depName=cli/cli
-ARG GH_VERSION=v2.107.0
-ARG GH_SHA256=3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270
+ARG GH_VERSION=v2.108.0
+ARG GH_SHA256=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
 # Deno: the JavaScript runtime yt-dlp needs for YouTube, which no longer serves most formats without one.
 # renovate: datasource=github-release-attachments depName=denoland/deno
 ARG DENO_VERSION=v2.9.9

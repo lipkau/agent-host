@@ -154,7 +154,8 @@ check "a second host accepts the shared login keys" on_second true
 check "the first host keeps working beside it" as agent true
 check "a second host has its own home" on_second '[ ! -e ~/workspaces/alpha/marker ]'
 check "a host without the instructions mount gets no host instructions" on_second '[ ! -e /etc/claude-code/CLAUDE.md ] && [ ! -e /etc/codex/config.toml ]'
-check "a host without AGENT_T3_SERVER starts no t3code server" on_second '! pgrep -f __service-launcher && [ ! -e ~/.t3 ]'
+# The bracket keeps pgrep from matching the shell that runs it.
+check "a host without AGENT_T3_SERVER starts no t3code server" on_second '! pgrep -f "[_]_service-launcher" && [ ! -e ~/.t3 ]'
 
 if ((failures > 0)); then
   docker logs "$name"

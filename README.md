@@ -8,7 +8,8 @@ Everything runs as one user, `agent`, with:
 - `~/workspaces/<name>` for each workspace in `AGENT_WORKSPACES`, with an `AGENTS.md` (and a `CLAUDE.md` link to it) naming the workspace's Paperless agent;
 - the skills from `skills/`, linked for Claude Code and Codex;
 - Claude Code and Codex, installed into the home on first start, updating themselves afterwards;
-- with `AGENT_T3_SERVER=1`, the t3code server, started with the container (see [t3code server](#t3code-server)).
+- with `AGENT_T3_SERVER=1`, the t3code server, started with the container (see [t3code server](#t3code-server));
+- the home's own sync hook, run on start and daily (see [Sync hook](#sync-hook)).
 
 Workspaces are separated by convention only. Each `AGENTS.md` tells the agent to stay in its folder, and the `paperless` skill uses the token of the workspace it runs in. Nothing stops an agent from reading another workspace's files or tokens. The hard boundary is Paperless itself: agents can only ever see documents tagged for one of the agent users.
 
@@ -50,13 +51,14 @@ There is no Docker in the container. Never mount the Docker socket: it would giv
 
 ## Configuration
 
-| Variable             | Meaning                                                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AGENT_WORKSPACES`   | Optional. Workspace names, e.g. `health car`. Adding a name creates its folder on the next start; removing one leaves the folder in place. |
-| `AGENT_UID`          | User and group ID of `agent`, default `2000`. Keep it fixed: it owns the files in the home.                                                |
-| `PAPERLESS_URL`      | Written to `~/.config/paperless/url` if missing.                                                                                           |
-| `AGENT_INSTALL_CLIS` | `0` skips installing Claude Code and Codex.                                                                                                |
-| `AGENT_T3_SERVER`    | `1` runs the t3code server from the container's start (see [t3code server](#t3code-server)). Default `0`.                                  |
+| Variable              | Meaning                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AGENT_WORKSPACES`    | Optional. Workspace names, e.g. `health car`. Adding a name creates its folder on the next start; removing one leaves the folder in place. |
+| `AGENT_UID`           | User and group ID of `agent`, default `2000`. Keep it fixed: it owns the files in the home.                                                |
+| `PAPERLESS_URL`       | Written to `~/.config/paperless/url` if missing.                                                                                           |
+| `AGENT_INSTALL_CLIS`  | `0` skips installing Claude Code and Codex.                                                                                                |
+| `AGENT_T3_SERVER`     | `1` runs the t3code server from the container's start (see [t3code server](#t3code-server)). Default `0`.                                  |
+| `AGENT_SYNC_INTERVAL` | Seconds between runs of the [sync hook](#sync-hook). Default `86400`, a day.                                                               |
 
 | Mount                          | Content                                                                                      |
 | ------------------------------ | -------------------------------------------------------------------------------------------- |
@@ -65,9 +67,15 @@ There is no Docker in the container. Never mount the Docker socket: it would giv
 | `/config/authorized_keys`      | Public keys allowed to log in.                                                               |
 | `/etc/agent-host/instructions` | Optional, read-only. `AGENTS.md` holds instructions for every agent on the host (see below). |
 
+## Sync hook
+
+The image runs `~/.config/agent-host/sync` as the agent if the file is executable: on start, then every `AGENT_SYNC_INTERVAL` seconds. It keeps the home in step with something outside the image, such as skills and global instructions from a dotfiles repository. The image ships no hook, so a home without one gets nothing. The hook's output goes to the container log, prefixed with `sync:`. A run that fails, or takes longer than an hour, is logged and tried again at the next interval.
+
+The hook runs with a clean environment: `HOME`, `USER`, `LANG`, `TZ` and a `PATH` with `~/.local/bin`. Anything it fetches needs a credential that works without a prompt, such as `gh auth setup-git` or a read-only deploy key in the home.
+
 ## Instructions
 
-The home holds your own global instructions, the same as on any other machine: `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, for example linked from a dotfiles clone. The image never touches them.
+The home holds your own global instructions, the same as on any other machine: `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, for example linked from a dotfiles clone. The image never touches them; a [sync hook](#sync-hook) can keep them current.
 
 For instructions about the host itself, such as which ports reach the LAN, mount a folder holding an `AGENTS.md` read-only at `/etc/agent-host/instructions`. Both CLIs read it on top of your own, from their system-wide layers:
 

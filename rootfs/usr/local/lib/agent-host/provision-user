@@ -12,10 +12,12 @@ if [[ -n ${PAPERLESS_URL:-} && ! -f .config/paperless/url ]]; then
 fi
 
 # Skills shipped with the image. Links keep them current across image updates.
+# A folder the user put in place wins: ln would otherwise add a link inside it.
 for skill in /opt/agent-host/skills/*/; do
   skill=${skill%/}
-  ln -sfn "$skill" ".agents/skills/${skill##*/}"
-  ln -sfn "$skill" ".claude/skills/${skill##*/}"
+  for link in ".agents/skills/${skill##*/}" ".claude/skills/${skill##*/}"; do
+    [[ -e $link && ! -L $link ]] || ln -sfn "$skill" "$link"
+  done
 done
 
 for workspace in ${AGENT_WORKSPACES:-}; do

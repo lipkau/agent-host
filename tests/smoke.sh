@@ -36,7 +36,8 @@ run_host() {
   exit 1
 }
 start() {
-  run_host "$name" "$port" "$work/home" "$1" -v "$work/instructions:/etc/agent-host/instructions:ro" -e AGENT_T3_SERVER=1
+  run_host "$name" "$port" "$work/home" "$1" -v "$work/instructions:/etc/agent-host/instructions:ro" -e AGENT_T3_SERVER=1 \
+    -e AGENT_SYNC_INTERVAL=1
 }
 
 as() {
@@ -74,6 +75,16 @@ jekyll_builds() {
     printf "%s\n" --- --- "<p>{{ 1 | plus: 1 }}</p>" >index.html
     bundle install --quiet && bundle exec jekyll build --quiet
     grep -qx "<p>2</p>" _site/index.html && [ -d ~/.local/share/gem/gems ]'
+}
+
+# The hook adds a line per run and fails; with AGENT_SYNC_INTERVAL=1 more runs follow within seconds.
+sync_hook_repeats() {
+  as agent 'rm -f ~/sync-runs
+    for _ in $(seq 1 15); do
+      [ "$(grep -cx "2000 /home/agent" ~/sync-runs 2>/dev/null)" -ge 2 ] && exit 0
+      sleep 1
+    done
+    exit 1'
 }
 
 # The first start downloads t3code, so allow a few minutes. A t3code app probes the same URL.
@@ -130,7 +141,10 @@ echo "# host v2" >"$work/instructions/AGENTS.md.new" && mv "$work/instructions/A
 check "a replaced instructions file reaches Claude Code without a restart" as agent 'grep -qx "# host v2" /etc/claude-code/CLAUDE.md'
 
 fingerprint=$(ssh-keygen -lf "$work/host_keys/ssh_host_ed25519_key.pub")
-as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspaces/beta/AGENTS.md && echo mine > ~/.claude/CLAUDE.md'
+as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspaces/beta/AGENTS.md && echo mine > ~/.claude/CLAUDE.md
+  rm ~/.claude/skills/paperless && mkdir ~/.claude/skills/paperless && echo mine > ~/.claude/skills/paperless/SKILL.md
+  mkdir -p ~/.config/agent-host && printf "#!/bin/sh\necho \"\$(id -u) \$HOME\" >>~/sync-runs\nexit 3\n" >~/.config/agent-host/sync
+  chmod +x ~/.config/agent-host/sync'
 docker rm -f "$name" >/dev/null
 start "alpha beta gamma"
 check "host key survives recreation" bash -c "[ \"\$(ssh-keygen -lf $work/host_keys/ssh_host_ed25519_key.pub)\" = '$fingerprint' ]"
@@ -139,6 +153,9 @@ check "an edited AGENTS.md is kept" as agent 'grep -qx "# edited" ~/workspaces/b
 check "a new workspace is added on restart" as agent 'grep -qx "Paperless agent: gamma" ~/workspaces/gamma/AGENTS.md'
 check "a replaced instructions file reaches Codex after a restart" as agent "[ \"\$($codex_instructions)\" = '# host v2' ]"
 check "the user's own CLAUDE.md is kept" as agent 'grep -qx mine ~/.claude/CLAUDE.md'
+check "the user's own skill folder is kept" \
+  as agent 'grep -qx mine ~/.claude/skills/paperless/SKILL.md && [ ! -e ~/.claude/skills/paperless/paperless ]'
+check "the sync hook runs as the agent, again after it fails" sync_hook_repeats
 check "the t3code server starts again on recreation" t3_server_ready
 check "the t3code server reuses the runtime in the home" fails bash -c "docker logs $name 2>&1 | grep -q 'installing t3code'"
 
@@ -156,6 +173,7 @@ check "a second host has its own home" on_second '[ ! -e ~/workspaces/alpha/mark
 check "a host without the instructions mount gets no host instructions" on_second '[ ! -e /etc/claude-code/CLAUDE.md ] && [ ! -e /etc/codex/config.toml ]'
 # The bracket keeps pgrep from matching the shell that runs it.
 check "a host without AGENT_T3_SERVER starts no t3code server" on_second '! pgrep -f "[_]_service-launcher" && [ ! -e ~/.t3 ]'
+check "a home without a sync hook runs none" fails bash -c "docker logs $second 2>&1 | grep -q 'sync: running'"
 
 if ((failures > 0)); then
   docker logs "$name"

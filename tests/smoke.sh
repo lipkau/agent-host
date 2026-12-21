@@ -35,7 +35,9 @@ run_host() {
   echo "container did not become healthy" >&2
   exit 1
 }
-start() { run_host "$name" "$port" "$work/home" "$1" -v "$work/instructions:/etc/agent-host/instructions:ro"; }
+start() {
+  run_host "$name" "$port" "$work/home" "$1" -v "$work/instructions:/etc/agent-host/instructions:ro" -e AGENT_T3_SERVER=1
+}
 
 as() {
   local user=$1; shift
@@ -74,6 +76,12 @@ jekyll_builds() {
     grep -qx "<p>2</p>" _site/index.html && [ -d ~/.local/share/gem/gems ]'
 }
 
+# The first start downloads t3code, so allow a few minutes. A t3code app probes the same URL.
+t3_server_ready() {
+  as agent 'for _ in $(seq 1 300); do curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:3773/ && exit; sleep 1; done; exit 1'
+}
+t3_server='pid=$(jq -r .pid ~/.t3/userdata/server-runtime.json)'
+
 failures=0
 check() {
   local description=$1; shift
@@ -101,6 +109,14 @@ check "libGL loads, for OpenCascade CAD wheels" as agent 'python3 -c "import cty
 check "Jekyll builds a site with gems installed into the home" jekyll_builds
 check "Playwright's Chromium launches as the agent" browser_launches
 check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'
+check "the t3code server answers on loopback" t3_server_ready
+check "the t3code server is not reachable from the network" \
+  fails as agent 'curl -fsS -o /dev/null --max-time 5 "http://$(hostname -i | cut -d" " -f1):3773/"'
+check "t3's service launcher runs the t3code server, so it can update itself" \
+  as agent "$t3_server"' && grep -q __service-launcher "/proc/$(ps -o ppid= -p "$pid" | tr -d " ")/cmdline"'
+check "agent sessions get the SSH session's environment" as agent "$t3_server"' && env=$(tr "\0" "\n" <"/proc/$pid/environ")
+  for v in GEM_HOME POWERSHELL_TELEMETRY_OPTOUT; do grep -qxF "$v=$(printenv $v)" <<<"$env" || exit 1; done
+  grep -q "^PATH=$HOME/.local/bin:" <<<"$env"'
 check "root cannot log in" fails as root true
 check "password logins are disabled" bash -c "docker exec $name sshd -T | grep -qx 'passwordauthentication no'"
 check "local port forwarding is allowed" bash -c "docker exec $name sshd -T | grep -qx 'allowtcpforwarding local'"
@@ -123,6 +139,8 @@ check "an edited AGENTS.md is kept" as agent 'grep -qx "# edited" ~/workspaces/b
 check "a new workspace is added on restart" as agent 'grep -qx "Paperless agent: gamma" ~/workspaces/gamma/AGENTS.md'
 check "a replaced instructions file reaches Codex after a restart" as agent "[ \"\$($codex_instructions)\" = '# host v2' ]"
 check "the user's own CLAUDE.md is kept" as agent 'grep -qx mine ~/.claude/CLAUDE.md'
+check "the t3code server starts again on recreation" t3_server_ready
+check "the t3code server reuses the runtime in the home" fails bash -c "docker logs $name 2>&1 | grep -q 'installing t3code'"
 
 docker rm -f "$name" >/dev/null
 start ""
@@ -136,9 +154,12 @@ check "a second host accepts the shared login keys" on_second true
 check "the first host keeps working beside it" as agent true
 check "a second host has its own home" on_second '[ ! -e ~/workspaces/alpha/marker ]'
 check "a host without the instructions mount gets no host instructions" on_second '[ ! -e /etc/claude-code/CLAUDE.md ] && [ ! -e /etc/codex/config.toml ]'
+# The bracket keeps pgrep from matching the shell that runs it.
+check "a host without AGENT_T3_SERVER starts no t3code server" on_second '! pgrep -f "[_]_service-launcher" && [ ! -e ~/.t3 ]'
 
 if ((failures > 0)); then
   docker logs "$name"
+  sudo tail -n 50 "$work/home/agent/.t3/userdata/logs/boot-service.log" || true
   echo "$failures check(s) failed" >&2
   exit 1
 fi

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Runs as the agent user for as long as the container runs. Runs the home's own
+# ~/.config/agent-host/sync, if it is executable, on start and then every
+# AGENT_SYNC_INTERVAL seconds (default a day). The hook keeps the home in step with
+# something outside the image, such as skills and instructions from a dotfiles
+# repository. The image ships no hook: the home decides what it does.
+set -uo pipefail
+
+log() { echo "sync: $*"; }
+
+export PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
+hook=$HOME/.config/agent-host/sync
+interval=${AGENT_SYNC_INTERVAL:-86400}
+
+while true; do
+  if [[ -x $hook ]]; then
+    log "running $hook"
+    # A hung hook must not stop the runs after it.
+    timeout 1h "$hook" 2>&1 | sed -u 's/^/sync: /'
+    status=${PIPESTATUS[0]}
+    ((status == 0)) || log "$hook exited with status $status"
+  fi
+  sleep "$interval"
+done

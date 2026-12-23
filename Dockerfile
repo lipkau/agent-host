@@ -41,8 +41,8 @@ ARG GH_VERSION=v2.108.0
 ARG GH_SHA256=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
 # Deno: the JavaScript runtime yt-dlp needs for YouTube, which no longer serves most formats without one.
 # renovate: datasource=github-release-attachments depName=denoland/deno
-ARG DENO_VERSION=v2.9.9
-ARG DENO_SHA256=96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909
+ARG DENO_VERSION=v2.9.10
+ARG DENO_SHA256=8ce63c0f2940d01c56d01c24669876398f2308ace98791f0648e882e09cb2b63
 RUN curl -fsSL -o /tmp/pwsh.tar.gz \
       "https://github.com/PowerShell/PowerShell/releases/download/${PWSH_VERSION}/powershell-${PWSH_VERSION#v}-linux-x64.tar.gz" \
  && echo "${PWSH_SHA256}  /tmp/pwsh.tar.gz" | sha256sum -c - \

@@ -71,18 +71,41 @@ runuser -u agent -- env HOME="$home" USER=agent AGENT_WORKSPACES="$workspaces" \
   PAPERLESS_URL="${PAPERLESS_URL:-}" AGENT_INSTALL_CLIS="${AGENT_INSTALL_CLIS:-1}" \
   /usr/local/lib/agent-host/provision-user || log "provisioning failed; see above"
 
+# On `docker stop`, tini signals only this script, and once it exits the kernel kills
+# whatever still runs. So pass the signal on and wait. Docker's stop timeout bounds the wait.
+services=()
+# shellcheck disable=SC2317 # called by the trap
+stop() {
+  trap '' TERM
+  log "stopping"
+  kill -TERM "${services[@]}" 2>/dev/null || true
+  wait "${services[@]}" || true
+  exit 0
+}
+trap stop TERM
+
+# Run a service as the agent in a clean environment: the container's variables are not the
+# agent's. setpriv becomes the service, so the signal reaches it; runuser would stay in
+# between and kill it after two seconds.
+run_as_agent() {
+  setpriv --reuid agent --regid agent --init-groups \
+    env -i HOME="$home" USER=agent LOGNAME=agent SHELL=/bin/bash \
+    LANG="${LANG:-C.UTF-8}" TZ="${TZ:-}" "$@" &
+  services+=("$!")
+}
+
 if [[ ${AGENT_T3_SERVER:-0} == 1 ]]; then
   log "starting the t3code server"
-  # A clean environment: the container's variables are not the agent's. The subshell
-  # hands the loop to tini, which reaps it, instead of to sshd.
-  (runuser -u agent -- env -i HOME="$home" USER=agent LOGNAME=agent SHELL=/bin/bash \
-    LANG="${LANG:-C.UTF-8}" TZ="${TZ:-}" /usr/local/lib/agent-host/t3-server &)
+  run_as_agent /usr/local/lib/agent-host/t3-server
 fi
-
-# Like the t3code server: a clean environment, and tini reaps the loop.
-(runuser -u agent -- env -i HOME="$home" USER=agent LOGNAME=agent SHELL=/bin/bash \
-  LANG="${LANG:-C.UTF-8}" TZ="${TZ:-}" AGENT_SYNC_INTERVAL="$sync_interval" \
-  /usr/local/lib/agent-host/sync-loop &)
+run_as_agent AGENT_SYNC_INTERVAL="$sync_interval" /usr/local/lib/agent-host/sync-loop
 
 log "starting sshd"
-exec /usr/sbin/sshd -D -e
+# Bash starts background commands with SIGINT and SIGQUIT ignored. Logins would inherit
+# that, and Ctrl-C would stop working in them.
+env --default-signal=INT,QUIT /usr/sbin/sshd -D -e &
+sshd=$!
+services+=("$sshd")
+status=0
+wait "$sshd" || status=$?
+die "sshd exited with status $status"

@@ -58,7 +58,13 @@ while true; do
   fi
   mkdir -p "$logs"
   log "starting ${t3%/t3}"
-  "$t3" __service-launcher --base-dir "$T3CODE_HOME" --log-file "$logs/boot-service.log"
-  log "launcher exited with status $?; see $logs/boot-service.log. Restarting in 5 seconds"
+  "$t3" __service-launcher --base-dir "$T3CODE_HOME" --log-file "$logs/boot-service.log" &
+  launcher=$!
+  # The launcher stops the server cleanly, and kills it if that takes more than a few seconds.
+  trap 'kill -TERM "$launcher"; wait "$launcher"; exit 0' TERM
+  wait "$launcher"
+  status=$?
+  trap - TERM
+  log "launcher exited with status $status; see $logs/boot-service.log. Restarting in 5 seconds"
   sleep 5
 done

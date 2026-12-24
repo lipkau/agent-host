@@ -74,15 +74,13 @@ runuser -u agent -- env HOME="$home" USER=agent AGENT_WORKSPACES="$workspaces" \
 # On `docker stop`, tini signals only this script, and once it exits the kernel kills
 # whatever still runs. So pass the signal on and wait. Docker's stop timeout bounds the wait.
 services=()
-# shellcheck disable=SC2317 # called by the trap
-stop() {
-  trap '' TERM
+trap '
+  trap "" TERM
   log "stopping"
   kill -TERM "${services[@]}" 2>/dev/null || true
   wait "${services[@]}" || true
   exit 0
-}
-trap stop TERM
+' TERM
 
 # Run a service as the agent in a clean environment: the container's variables are not the
 # agent's. setpriv becomes the service, so the signal reaches it; runuser would stay in

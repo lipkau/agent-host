@@ -45,6 +45,9 @@ Every app then connects to that server instead of starting its own.
 To update it, update the server from the t3code app: the launcher downloads the new version into `~/.t3` and switches to it, and the next start keeps that version.
 The first start installs the current t3code release with [t3.codes/install.sh](https://t3.codes/install.sh), and retries every minute while that fails.
 
+When the container stops, the launcher shuts the server down first, which takes up to five seconds.
+Keep Docker's stop timeout at its default of ten seconds or more.
+
 The server listens on loopback only, so it is reachable only through an app's SSH tunnel.
 Its log is `~/.t3/userdata/logs/boot-service.log`.
 
@@ -99,6 +102,7 @@ It keeps the home in step with something outside the image, such as skills and g
 The image ships no hook, so a home without one gets nothing.
 The hook's output goes to the container log, prefixed with `sync:`.
 A run that fails, or takes longer than an hour, is logged and tried again at the next interval.
+When the container stops, a running hook gets `SIGTERM` and has until Docker's stop timeout to clean up.
 
 The hook runs with a clean environment: `HOME`, `USER`, `LANG`, `TZ` and a `PATH` with `~/.local/bin`.
 Anything it fetches needs a credential that works without a prompt, such as `gh auth setup-git` or a read-only deploy key in the home.

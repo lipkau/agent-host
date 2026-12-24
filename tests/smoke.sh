@@ -128,6 +128,8 @@ check "t3's service launcher runs the t3code server, so it can update itself" \
 check "agent sessions get the SSH session's environment" as agent "$t3_server"' && env=$(tr "\0" "\n" <"/proc/$pid/environ")
   for v in GEM_HOME POWERSHELL_TELEMETRY_OPTOUT; do grep -qxF "$v=$(printenv $v)" <<<"$env" || exit 1; done
   grep -q "^PATH=$HOME/.local/bin:" <<<"$env"'
+# Bash starts background commands, such as sshd, with SIGINT and SIGQUIT ignored.
+check "Ctrl-C works in SSH sessions" as agent '[ $((0x$(sed -n "s/^SigIgn:[[:space:]]*//p" /proc/self/status) & 6)) = 0 ]'
 check "root cannot log in" fails as root true
 check "password logins are disabled" bash -c "docker exec $name sshd -T | grep -qx 'passwordauthentication no'"
 check "local port forwarding is allowed" bash -c "docker exec $name sshd -T | grep -qx 'allowtcpforwarding local'"
@@ -158,6 +160,13 @@ check "the user's own skill folder is kept" \
 check "the sync hook runs as the agent, again after it fails" sync_hook_repeats
 check "the t3code server starts again on recreation" t3_server_ready
 check "the t3code server reuses the runtime in the home" fails bash -c "docker logs $name 2>&1 | grep -q 'installing t3code'"
+
+as agent 'printf "%s\n" "#!/bin/sh" "trap \"touch ~/hook-stopped; exit\" TERM" "touch ~/hook-running" "sleep 60 & wait" >~/.config/agent-host/sync
+  for _ in $(seq 1 15); do [ -e ~/hook-running ] && exit; sleep 1; done; exit 1'
+docker stop "$name" >/dev/null
+check "the container stops before Docker kills it" bash -c "[ \"\$(docker inspect -f '{{.State.ExitCode}}' $name)\" = 0 ]"
+check "stopping lets the t3code server shut down" fails sudo test -e "$work/home/agent/.t3/userdata/server-runtime.json"
+check "stopping lets a running sync hook clean up" sudo test -e "$work/home/agent/hook-stopped"
 
 docker rm -f "$name" >/dev/null
 start ""

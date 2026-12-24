@@ -16,8 +16,14 @@ while true; do
   if [[ -x $hook ]]; then
     log "running $hook"
     # A hung hook must not stop the runs after it.
-    timeout 1h "$hook" 2>&1 | sed -u 's/^/sync: /'
-    status=${PIPESTATUS[0]}
+    timeout 1h "$hook" > >(sed -u 's/^/sync: /') 2>&1 &
+    run=$!
+    # Let the hook clean up when the container stops: a killed git leaves its lock files
+    # behind, and every later run would fail on them. timeout passes the signal on.
+    trap 'kill -TERM "$run"; wait "$run"; exit 0' TERM
+    wait "$run"
+    status=$?
+    trap - TERM
     ((status == 0)) || log "$hook exited with status $status"
   fi
   sleep "$interval"

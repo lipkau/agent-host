@@ -4,6 +4,6 @@
 
 ## Release impact
 
-<!-- For shipped changes, explain whether current deployments need to change, then apply
-exactly one release:patch, release:minor or release:major label. See CONTRIBUTING.md.
+<!-- For shipped changes, explain whether current deployments need to change, then apply exactly one release:patch, release:minor or release:major label.
+See CONTRIBUTING.md.
 Leave the PR unlabeled and ask if the level is unclear. -->

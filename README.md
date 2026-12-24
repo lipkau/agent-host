@@ -21,6 +21,7 @@ The hard boundary is Paperless itself: agents can only ever see documents tagged
 
 SSH accepts only the keys in `/config/authorized_keys`, as `agent`.
 Password and root logins are disabled.
+Sessions use the container's time zone and the `C.UTF-8` locale, whatever locale your SSH client sends.
 In t3code, add one SSH environment: **Settings → Environments → Add environment → SSH**, `agent@<nas>:<port>`.
 Then add each `~/workspaces/<name>` folder as a project.
 
@@ -87,6 +88,7 @@ Never mount the Docker socket: it would give the agent root on the host.
 | `AGENT_INSTALL_CLIS`  | `0` skips installing Claude Code and Codex.                                                                                                |
 | `AGENT_T3_SERVER`     | `1` runs the t3code server from the container's start (see [t3code server](#t3code-server)). Default `0`.                                  |
 | `AGENT_SYNC_INTERVAL` | Seconds between runs of the [sync hook](#sync-hook). Default `86400`, a day.                                                               |
+| `TZ`                  | Time zone of the agent's sessions, e.g. `Europe/Berlin`, the default.                                                                      |
 
 | Mount                          | Content                                                                                      |
 | ------------------------------ | -------------------------------------------------------------------------------------------- |

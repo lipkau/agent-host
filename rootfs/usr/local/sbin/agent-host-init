@@ -8,6 +8,7 @@
 #   AGENT_INSTALL_CLIS  set to 0 to skip installing Claude Code and Codex (default 1)
 #   AGENT_T3_SERVER     set to 1 to run the t3code server from the container's start (default 0)
 #   AGENT_SYNC_INTERVAL seconds between runs of the home's ~/.config/agent-host/sync hook (default 86400)
+#   TZ                  time zone of the agent's sessions, e.g. "Europe/Berlin" (the default)
 # Mounts:
 #   /home                   holds the agent's home, created here if missing
 #   /etc/ssh/host_keys      persistent SSH host keys, generated if missing
@@ -50,6 +51,13 @@ if [[ ! -d $home ]]; then
 fi
 chown agent:agent "$home"
 chmod 700 "$home"
+
+# SSH sessions don't get the container's TZ, so make it the system's time zone.
+if [[ -f /usr/share/zoneinfo/${TZ:-} ]]; then
+  ln -sfn "/usr/share/zoneinfo/$TZ" /etc/localtime
+else
+  log "unknown time zone '${TZ:-}'; SSH sessions keep the system's" >&2
+fi
 
 # Host instructions go into each CLI's system-wide layer, which both read on top of
 # the user's own global instructions in the home. Removed again when the mount goes,

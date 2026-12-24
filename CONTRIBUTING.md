@@ -5,8 +5,8 @@ the workflows or Markdown, CI also runs jactionlint, zizmor and Biome.
 
 ## Release classification
 
-Changes to `Dockerfile`, `.dockerignore`, `rootfs/`, `skills/` or `templates/` affect the
-shipped image. Explain the compatibility impact in the PR and apply exactly one label.
+Changes to the paths that the `release-check` job in `.github/workflows/ci.yml` lists affect
+the shipped image. Explain the compatibility impact in the PR and apply exactly one label.
 
 | Label           | Use it for                                                                                             |
 | --------------- | ------------------------------------------------------------------------------------------------------ |

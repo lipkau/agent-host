@@ -22,7 +22,7 @@ The connection keeps working across image updates and container restarts: the ap
 Sign in to Claude Code and Codex once, over SSH:
 
 ```sh
-ssh -p 2222 agent@192.168.111.200
+ssh -p <port> agent@<nas>
 claude    # then /login and follow the sign-in link
 codex login --device-auth
 ```
@@ -33,19 +33,19 @@ Without `AGENT_T3_SERVER`, the first t3code app to connect after a restart start
 
 With `AGENT_T3_SERVER=1`, the container runs the server from its start, under t3code's own service launcher, the program `t3 service install` would run from a systemd unit. Every app then connects to that server instead of starting its own. To update it, update the server from the t3code app: the launcher downloads the new version into `~/.t3` and switches to it, and the next start keeps that version. The first start installs the current t3code release with [t3.codes/install.sh](https://t3.codes/install.sh), and retries every minute while that fails.
 
-The server listens on `127.0.0.1:3773` only, so it is reachable only through an app's SSH tunnel. Its log is `~/.t3/userdata/logs/boot-service.log`.
+The server listens on loopback only, so it is reachable only through an app's SSH tunnel. Its log is `~/.t3/userdata/logs/boot-service.log`.
 
 ## Paperless
 
 Each workspace has a matching Paperless user `agent-<name>` that can only see documents tagged `agent:<name>`. Put that user's API token in `~/.config/paperless/agent-<name>.token`:
 
 ```sh
-ssh -p 2222 agent@192.168.111.200 'umask 077; cat > ~/.config/paperless/agent-health.token' < token-file
+ssh -p <port> agent@<nas> 'umask 077; cat > ~/.config/paperless/agent-health.token' < token-file
 ```
 
 ## Coding
 
-The image includes `git`, `gh`, PowerShell 7 (`pwsh`), Go, Deno, Ruby 3.3 with Bundler, `make`, ShellCheck, a C/C++ compiler (`g++`) and `python3` with PyYAML and `venv`, plus the system libraries Playwright's Chromium needs and `libGL`, which the OpenCascade wheels behind build123d and CadQuery load even when they draw nothing. The compiler is for Python packages that publish no wheel for Linux, such as two of the packages Home Assistant's config check installs. PyYAML is for the home.lab workspace's `standards/check.py`. Deno is the JavaScript runtime `yt-dlp` needs to read YouTube. The agent has no root, so it can't add system packages itself; Python projects install their dependencies into a virtual environment, which brings its own `pip`. Ruby is Debian's 3.3, the series GitHub Pages builds Jekyll sites with; RubyGems and Bundler install gems into `~/.local/share/gem` (`GEM_HOME`), so run a site's tools with `bundle exec`, for example `bundle exec jekyll serve`. The image ships no browser: each repo installs the one its Playwright version expects into the home, with `npx playwright install --only-shell chromium`. Run coding work in a separate container from the document workspaces, with its own home and no Paperless tokens: code from repositories and their dependencies runs as `agent`, and can read everything that user can. Leave `AGENT_WORKSPACES` empty there and clone repositories into the home. Give it a GitHub credential limited to the repositories it works on, and its own `hostname`, which t3code shows as the environment's name.
+The image includes `git`, `gh`, PowerShell (`pwsh`), Go, Deno, Ruby with Bundler, `make`, ShellCheck, a C/C++ compiler (`g++`) and `python3` with PyYAML and `venv`, plus the system libraries Playwright's Chromium needs and `libGL`, which the OpenCascade wheels behind build123d and CadQuery load even when they draw nothing. The compiler is for Python packages that publish no wheel for Linux, such as two of the packages Home Assistant's config check installs. PyYAML is for the home.lab workspace's `standards/check.py`. Deno is the JavaScript runtime `yt-dlp` needs to read YouTube. The agent has no root, so it can't add system packages itself; Python projects install their dependencies into a virtual environment, which brings its own `pip`. Ruby is Debian's, the series GitHub Pages builds Jekyll sites with (see the `Dockerfile`); RubyGems and Bundler install gems into `~/.local/share/gem` (`GEM_HOME`), so run a site's tools with `bundle exec`, for example `bundle exec jekyll serve`. The image ships no browser: each repo installs the one its Playwright version expects into the home, with `npx playwright install --only-shell chromium`. Run coding work in a separate container from the document workspaces, with its own home and no Paperless tokens: code from repositories and their dependencies runs as `agent`, and can read everything that user can. Leave `AGENT_WORKSPACES` empty there and clone repositories into the home. Give it a GitHub credential limited to the repositories it works on, and its own `hostname`, which t3code shows as the environment's name.
 
 There is no Docker in the container. Never mount the Docker socket: it would give the agent root on the host.
 

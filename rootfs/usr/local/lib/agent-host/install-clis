@@ -4,6 +4,10 @@
 # afterwards. Runs beside sshd, so a slow or stalled download never blocks a login.
 set -uo pipefail
 
+# Claude Code's installer can hang when it starts in /, the container's working directory:
+# https://code.claude.com/docs/en/troubleshoot-install#install-hangs-in-docker
+cd "$HOME" || exit
+
 log() { echo "install-clis: $*"; }
 
 export PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin

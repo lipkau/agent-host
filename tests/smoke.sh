@@ -193,6 +193,7 @@ SH
 on_second 'cat >~/.local/bin/curl && chmod +x ~/.local/bin/curl' <<'SH'
 #!/bin/sh
 [ -e ~/download-failed ] || { touch ~/download-failed; exit 22; }
+pwd >~/install-directory
 echo 'printf "#!/bin/sh\n" >~/.local/bin/claude && chmod +x ~/.local/bin/claude'
 SH
 docker rm -f "$second" >/dev/null
@@ -200,6 +201,7 @@ install_clis=1 run_host "$second" "$second_port" "$work/second-home" ""
 check "logins work while a CLI install hangs" on_second '[ -e ~/npm-running ] && [ ! -e ~/.local/bin/codex ]'
 check "a failed CLI install is tried again, without waiting for the other" \
   on_second 'for _ in $(seq 1 90); do [ -x ~/.local/bin/claude ] && exit; sleep 1; done; exit 1'
+check "the CLI installs do not run in /" on_second '[ "$(cat ~/install-directory)" = ~ ]'
 
 if ((failures > 0)); then
   docker logs "$name"

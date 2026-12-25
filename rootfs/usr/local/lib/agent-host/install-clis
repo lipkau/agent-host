@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Runs as the agent user on every container start, unless AGENT_INSTALL_CLIS=0. Installs
+# Claude Code and Codex into the home if they are missing. Both update themselves there
+# afterwards. Runs beside sshd, so a slow or stalled download never blocks a login.
+set -uo pipefail
+
+# Claude Code's installer can hang when it starts in /, the container's working directory:
+# https://code.claude.com/docs/en/troubleshoot-install#install-hangs-in-docker
+cd "$HOME" || exit
+
+log() { echo "install-clis: $*"; }
+
+export PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+install_claude() { curl -fsSL https://claude.ai/install.sh | bash; }
+install_codex() { npm install -g --prefix "$HOME/.local" @openai/codex; }
+# timeout runs them in a new bash.
+export -f install_claude install_codex
+
+# install <command>: retry until the command exists, waiting longer each time,
+# up to an hour. A failing install can still download hundreds of megabytes.
+install() {
+  local command=$1 delay=60
+  until type -P "$command" >/dev/null; do
+    log "installing $command"
+    timeout -k 10s 30m bash -o pipefail -c "install_$command" > >(sed -u "s/^/install-clis: $command: /") 2>&1
+    type -P "$command" >/dev/null && break
+    log "installing $command failed; retrying in $delay seconds"
+    sleep "$delay"
+    delay=$((delay * 2 < 3600 ? delay * 2 : 3600))
+  done
+}
+
+install claude &
+install codex &
+wait

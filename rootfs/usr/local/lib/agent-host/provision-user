@@ -28,16 +28,3 @@ for workspace in ${AGENT_WORKSPACES:-}; do
   fi
   [[ -e $dir/CLAUDE.md ]] || ln -s AGENTS.md "$dir/CLAUDE.md"
 done
-
-if [[ ${AGENT_INSTALL_CLIS:-1} == 1 ]]; then
-  export PATH=$HOME/.local/bin:$PATH
-  # Both CLIs update themselves inside the home afterwards.
-  if ! command -v claude >/dev/null; then
-    echo "installing Claude Code"
-    curl -fsSL https://claude.ai/install.sh | bash || echo "Claude Code install failed" >&2
-  fi
-  if ! command -v codex >/dev/null; then
-    echo "installing Codex"
-    npm install -g --prefix "$HOME/.local" @openai/codex >/dev/null || echo "Codex install failed" >&2
-  fi
-fi

@@ -63,6 +63,7 @@ ssh -p <port> agent@<nas> 'umask 077; cat > ~/.config/paperless/agent-health.tok
 ## Coding
 
 The image includes `git`, `gh`, PowerShell (`pwsh`), Go, Deno, Ruby with Bundler, `make`, ShellCheck, a C/C++ compiler (`g++`) and `python3` with PyYAML and `venv`, plus the system libraries Playwright's Chromium needs and `libGL`, which the OpenCascade wheels behind build123d and CadQuery load even when they draw nothing.
+For looking into files, ports and processes it has `file`, `xxd`, `column`, `ss` and `fuser`.
 The compiler is for Python packages that publish no wheel for Linux, such as two of the packages Home Assistant's config check installs.
 PyYAML is for the home.lab workspace's `standards/check.py`.
 Deno is the JavaScript runtime `yt-dlp` needs to read YouTube.

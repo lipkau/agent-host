@@ -4,8 +4,9 @@ FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      bash-completion ca-certificates curl g++ git jq less libicu76 make openssh-client openssh-server \
-      poppler-utils procps python3 python3-venv python3-yaml ripgrep shellcheck tini tzdata unzip xz-utils \
+      bash-completion bsdextrautils ca-certificates curl file g++ git iproute2 jq less libicu76 make \
+      openssh-client openssh-server poppler-utils procps psmisc python3 python3-venv python3-yaml ripgrep \
+      shellcheck tini tzdata unzip xxd xz-utils \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /etc/ssh/ssh_host_*
 

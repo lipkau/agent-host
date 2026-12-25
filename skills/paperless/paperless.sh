@@ -48,7 +48,7 @@ api() {
   local body status=0
   body=$(request --fail-with-body "$@") || status=$?
   if [[ $status -eq 22 ]]; then
-    jq -Rrs '[fromjson? // . | .. | strings | select(. != "")][:5][] | "Paperless: \(.[:300])"' <<<"$body" >&2
+    jq -Rrs '[fromjson? // . | .. | strings | select(test("\\S"))][:5][] | "Paperless: \(.[:300])"' <<<"$body" >&2
   fi
   [[ $status -eq 0 ]] || return "$status"
   printf '%s\n' "$body"

@@ -3,7 +3,7 @@
 #   paperless.sh list [filters] [query]  documents the agent can see, newest first
 #       --from YYYY-MM-DD  --to YYYY-MM-DD   created date range (inclusive)
 #       --correspondent NAME  --type NAME     exact name, case-insensitive
-#       --similar ID                          documents similar to document ID
+#       --similar ID                          documents similar to ID, closest first; not with a query
 #       query                                 full text, see SKILL.md for syntax
 #   paperless.sh meta                    correspondents and types in use
 #   paperless.sh show <id>               metadata, notes and OCR text
@@ -37,9 +37,21 @@ base=$(cat "$conf/url" 2>/dev/null) || { echo "missing $conf/url (the Paperless 
 base=${base%/}/api
 
 # The token goes in through a file descriptor, so it never shows up in `ps`.
-api() {
-  curl -fsS -m 60 -H @<(printf 'Authorization: Token %s\n' "$(<"$token_file")") \
+request() {
+  curl -sS -m 60 -H @<(printf 'Authorization: Token %s\n' "$(<"$token_file")") \
     -H 'Accept: application/json; version=10' "$@"
+}
+
+# For a request the server rejects (exit status 22), curl reports only the HTTP status; the
+# reason, such as an invalid date in a query, is in the body.
+api() {
+  local body status=0
+  body=$(request --fail-with-body "$@") || status=$?
+  if [[ $status -eq 22 ]]; then
+    jq -Rrs '[fromjson? // . | .. | strings | select(. != "")][:5][] | "Paperless: \(.[:300])"' <<<"$body" >&2
+  fi
+  [[ $status -eq 0 ]] || return "$status"
+  printf '%s\n' "$body"
 }
 
 # Resolve id -> name maps for the objects this agent may see.
@@ -63,7 +75,9 @@ case $cmd in
       esac
     done
     [[ ${#query[@]} -gt 0 ]] && args+=(--data-urlencode "query=${query[*]}")
-    tags=$(names tags) corr=$(names correspondents) types=$(names document_types)
+    tags=$(names tags)
+    corr=$(names correspondents)
+    types=$(names document_types)
     api "${args[@]}" "$base/documents/" |
       jq -r --argjson t "$tags" --argjson c "$corr" --argjson d "$types" '
         "\(.count) document(s)",
@@ -80,7 +94,9 @@ case $cmd in
     ;;
   show)
     [[ ${1:-} =~ ^[0-9]+$ ]] || usage
-    tags=$(names tags) corr=$(names correspondents) types=$(names document_types)
+    tags=$(names tags)
+    corr=$(names correspondents)
+    types=$(names document_types)
     api "$base/documents/$1/" |
       jq -r --argjson t "$tags" --argjson c "$corr" --argjson d "$types" '
         "id: \(.id)", "title: \(.title)", "created: \(.created)",
@@ -93,9 +109,11 @@ case $cmd in
     ;;
   file)
     [[ ${1:-} =~ ^[0-9]+$ ]] || usage
-    dir=$(mktemp -d "${TMPDIR:-/tmp}/paperless.XXXXXX")
     name=$(api "$base/documents/$1/?fields=original_file_name" | jq -r '.original_file_name // "document"')
-    api -o "$dir/${name##*/}" "$base/documents/$1/download/?original=true"
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/paperless.XXXXXX")
+    trap 'rm -rf "$dir"' EXIT # don't leave part of a private document behind
+    request -f -o "$dir/${name##*/}" "$base/documents/$1/download/?original=true"
+    trap - EXIT
     echo "$dir/${name##*/}"
     ;;
   *) usage ;;

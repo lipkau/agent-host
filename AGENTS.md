@@ -15,8 +15,8 @@ Keep these intact:
 - Keep UIDs, mount paths and environment variable names stable: docker.config and the data on the NAS depend on them.
 
 Add a check to `tests/smoke.sh` for any behavior change, then run `make check` before finishing.
-It runs shellcheck, builds the image and runs the smoke test, the same as CI.
-`make lint` alone needs no Docker.
+It runs shellcheck and the `paperless` skill's tests, builds the image and runs the smoke test, the same as CI.
+`make lint` and `make test-paperless` need no Docker; the latter runs `skills/paperless/paperless.sh` against a stub server, so test changes to that script there.
 
 For PRs that affect the shipped image, explain the compatibility impact and apply exactly one release label.
 If the level is unclear, leave the PR unlabeled and ask.

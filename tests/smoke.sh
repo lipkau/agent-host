@@ -27,7 +27,8 @@ run_host() {
     -e AGENT_WORKSPACES="$4" -e AGENT_INSTALL_CLIS=0 -e PAPERLESS_URL=https://paperless.example \
     -v "$3:/home" -v "$work/host_keys:/etc/ssh/host_keys" \
     -v "$work/config:/config:ro" "$image" >/dev/null
-  for _ in $(seq 1 60); do
+  # The first start with AGENT_T3_SERVER=1 downloads t3code, so allow a few minutes.
+  for _ in $(seq 1 300); do
     [[ $(docker inspect -f '{{.State.Health.Status}}' "$1") == healthy ]] && return
     sleep 1
   done
@@ -97,11 +98,12 @@ sync_hook_repeats() {
     exit 1'
 }
 
-# The first start downloads t3code, so allow a few minutes. A t3code app probes the same URL.
+# A t3code app probes the same URL.
 t3_server_ready() {
   as agent 'for _ in $(seq 1 300); do curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:3773/ && exit; sleep 1; done; exit 1'
 }
 t3_server='pid=$(jq -r .pid ~/.t3/userdata/server-runtime.json)'
+health_check() { docker exec "$name" sh -c "$(docker inspect -f '{{index .Config.Healthcheck.Test 1}}' "$name")"; }
 
 failures=0
 check() {
@@ -165,6 +167,9 @@ as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspace
   rm ~/.claude/skills/paperless && mkdir ~/.claude/skills/paperless && echo mine > ~/.claude/skills/paperless/SKILL.md
   mkdir -p ~/.config/agent-host && printf "#!/bin/sh\necho \"\$(id -u) \$HOME\" >>~/sync-runs\nexit 3\n" >~/.config/agent-host/sync
   chmod +x ~/.config/agent-host/sync'
+check "the health check passes while the t3code server answers" health_check
+as agent "$t3_server"' && kill -STOP "$pid"'
+check "the health check fails when the t3code server hangs" fails health_check
 docker rm -f "$name" >/dev/null
 start "alpha beta gamma"
 check "host key survives recreation" bash -c "[ \"\$(ssh-keygen -lf $work/host_keys/ssh_host_ed25519_key.pub)\" = '$fingerprint' ]"

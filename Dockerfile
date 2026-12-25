@@ -83,6 +83,9 @@ RUN chmod 755 /usr/local/sbin/agent-host-init /usr/local/lib/agent-host/provisio
 
 ENV TZ=Europe/Berlin LANG=C.UTF-8
 EXPOSE 22
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10m \
-  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/22'
+# With AGENT_T3_SERVER=1, a t3code server that accepts connections but never answers is down. The generous limits keep a busy host
+# from failing it, and the start period covers the server's first download; the first success ends it.
+HEALTHCHECK --interval=30s --timeout=15s --start-period=10m \
+  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/22 && { [[ ${AGENT_T3_SERVER:-0} != 1 ]] || \
+    curl -fsS -o /dev/null --max-time 10 http://127.0.0.1:3773/; }'
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/sbin/agent-host-init"]

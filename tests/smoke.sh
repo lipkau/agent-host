@@ -37,14 +37,15 @@ run_host() {
 }
 start() {
   run_host "$name" "$port" "$work/home" "$1" -v "$work/instructions:/etc/agent-host/instructions:ro" -e AGENT_T3_SERVER=1 \
-    -e AGENT_SYNC_INTERVAL=1
+    -e AGENT_SYNC_INTERVAL=1 -e TZ=Asia/Tokyo
 }
 
 as() {
   local user=$1; shift
   ssh -i "$work/id" -p "${ssh_port:-$port}" -o BatchMode=yes -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile="$work/known_hosts" -o LogLevel=ERROR "$user@127.0.0.1" "$@"
+    -o UserKnownHostsFile="$work/known_hosts" -o LogLevel=ERROR -o SendEnv=LC_ALL "$user@127.0.0.1" "$@"
 }
+as_german_client() { LC_ALL=de_DE.UTF-8 as agent "$@"; }
 on_second() { ssh_port=$second_port as agent "$@"; }
 second_presents_shared_key() {
   ssh-keyscan -t ed25519 -p "$second_port" 127.0.0.1 2>/dev/null |
@@ -134,13 +135,16 @@ check "Jekyll builds a site with gems installed into the home" jekyll_builds
 check "Playwright's Chromium launches as the agent" browser_launches
 check "Pandoc and Chromium turn Markdown into a PDF" markdown_becomes_pdf
 check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'
+check "SSH sessions use the container's time zone" as agent '[ "$(date +%z)" = +0900 ]'
+check "SSH sessions use UTF-8" as agent '[ "$(locale charmap)" = UTF-8 ]'
+check "SSH sessions use UTF-8 when the client sends a locale the image lacks" as_german_client '[ "$(locale charmap)" = UTF-8 ]'
 check "the t3code server answers on loopback" t3_server_ready
 check "the t3code server is not reachable from the network" \
   fails as agent 'curl -fsS -o /dev/null --max-time 5 "http://$(hostname -i | cut -d" " -f1):3773/"'
 check "t3's service launcher runs the t3code server, so it can update itself" \
   as agent "$t3_server"' && grep -q __service-launcher "/proc/$(ps -o ppid= -p "$pid" | tr -d " ")/cmdline"'
 check "agent sessions get the SSH session's environment" as agent "$t3_server"' && env=$(tr "\0" "\n" <"/proc/$pid/environ")
-  for v in GEM_HOME POWERSHELL_TELEMETRY_OPTOUT; do grep -qxF "$v=$(printenv $v)" <<<"$env" || exit 1; done
+  for v in GEM_HOME LANG LC_ALL POWERSHELL_TELEMETRY_OPTOUT; do grep -qxF "$v=$(printenv $v)" <<<"$env" || exit 1; done
   grep -q "^PATH=$HOME/.local/bin:" <<<"$env"'
 # Bash starts background commands, such as sshd, with SIGINT and SIGQUIT ignored.
 check "Ctrl-C works in SSH sessions" as agent '[ $((0x$(sed -n "s/^SigIgn:[[:space:]]*//p" /proc/self/status) & 6)) = 0 ]'

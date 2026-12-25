@@ -1,2 +1,6 @@
 # Read by PAM for every SSH session; the image's ENV does not reach those.
 POWERSHELL_TELEMETRY_OPTOUT=1
+# The image has no other UTF-8 locale. Debian's sshd accepts the client's LANG and LC_*, and a
+# locale missing here would turn the session to ASCII; LC_ALL overrides them all.
+LANG=C.UTF-8
+LC_ALL=C.UTF-8

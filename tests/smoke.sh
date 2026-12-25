@@ -68,6 +68,15 @@ const { chromium } = require('playwright');
 JS
 }
 
+# Docker's default seccomp profile blocks the namespaces Chromium's sandbox needs, hence --no-sandbox.
+markdown_becomes_pdf() {
+  as agent 'set -e; cd "$(mktemp -d)"
+    printf "# Straße\n\nHello *PDF*\n" | pandoc --standalone --metadata title=Résumé -o page.html
+    chromium-headless-shell --no-sandbox --no-pdf-header-footer --print-to-pdf=page.pdf page.html
+    text=$(pdftotext page.pdf -)
+    for word in Résumé Straße "Hello PDF"; do grep -qF "$word" <<<"$text"; done'
+}
+
 # Build a site with GitHub Pages' Jekyll; its gems include native extensions.
 jekyll_builds() {
   as agent 'set -e; cd "$(mktemp -d)"
@@ -119,6 +128,7 @@ check "Ruby is 3.3, the series GitHub Pages runs" as agent 'ruby -e "exit RUBY_V
 check "libGL loads, for OpenCascade CAD wheels" as agent 'python3 -c "import ctypes; ctypes.CDLL(\"libGL.so.1\")"'
 check "Jekyll builds a site with gems installed into the home" jekyll_builds
 check "Playwright's Chromium launches as the agent" browser_launches
+check "Pandoc and Chromium turn Markdown into a PDF" markdown_becomes_pdf
 check "PowerShell telemetry is off in SSH sessions" as agent '[ "$POWERSHELL_TELEMETRY_OPTOUT" = 1 ]'
 check "the t3code server answers on loopback" t3_server_ready
 check "the t3code server is not reachable from the network" \

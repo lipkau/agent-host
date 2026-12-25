@@ -32,6 +32,13 @@ RUN apt-get update \
       libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
  && rm -rf /var/lib/apt/lists/*
 
+# Pandoc and a headless Chromium, which turn Markdown and HTML into PDFs in the document workspaces.
+# The headless shell is 166 MB smaller than the full browser. Without recommended packages, Debian leaves out
+# chromium-sandbox, a setuid helper: Chromium's sandbox uses user namespaces instead.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends chromium-headless-shell pandoc \
+ && rm -rf /var/lib/apt/lists/*
+
 # Coding tools, pinned by version and checksum. Renovate updates both pairs (see renovate.json).
 # renovate: datasource=github-release-attachments depName=PowerShell/PowerShell
 ARG PWSH_VERSION=v7.7.1

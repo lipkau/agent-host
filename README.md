@@ -60,6 +60,18 @@ Put that user's API token in `~/.config/paperless/agent-<name>.token`:
 ssh -p <port> agent@<nas> 'umask 077; cat > ~/.config/paperless/agent-health.token' < token-file
 ```
 
+## PDFs
+
+Pandoc and a headless Chromium build PDFs from Markdown or HTML in any workspace:
+
+```sh
+pandoc --standalone --embed-resources --css style.css letter.md -o letter.html
+chromium-headless-shell --no-pdf-header-footer --print-to-pdf=letter.pdf letter.html
+```
+
+Pandoc can't write a PDF by itself here: the image has no LaTeX or other PDF engine.
+Chromium's sandbox needs a seccomp profile that allows user namespaces, which docker.config's stacks set.
+
 ## Coding
 
 The image includes `git`, `gh`, PowerShell (`pwsh`), Go, Deno, Ruby with Bundler, `make`, ShellCheck, a C/C++ compiler (`g++`) and `python3` with PyYAML and `venv`, plus the system libraries Playwright's Chromium needs and `libGL`, which the OpenCascade wheels behind build123d and CadQuery load even when they draw nothing.
@@ -68,7 +80,7 @@ PyYAML is for the home.lab workspace's `standards/check.py`.
 Deno is the JavaScript runtime `yt-dlp` needs to read YouTube.
 The agent has no root, so it can't add system packages itself; Python projects install their dependencies into a virtual environment, which brings its own `pip`.
 Ruby is Debian's, the series GitHub Pages builds Jekyll sites with (see the `Dockerfile`); RubyGems and Bundler install gems into `~/.local/share/gem` (`GEM_HOME`), so run a site's tools with `bundle exec`, for example `bundle exec jekyll serve`.
-The image ships no browser: each repo installs the one its Playwright version expects into the home, with `npx playwright install --only-shell chromium`.
+Playwright does not use the image's Chromium: each repo installs the one its Playwright version expects into the home, with `npx playwright install --only-shell chromium`.
 
 Run coding work in a separate container from the document workspaces, with its own home and no Paperless tokens: code from repositories and their dependencies runs as `agent`, and can read everything that user can.
 Leave `AGENT_WORKSPACES` empty there and clone repositories into the home.

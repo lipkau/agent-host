@@ -26,7 +26,9 @@ Then add each `~/workspaces/<name>` folder as a project.
 
 The connection keeps working across image updates and container restarts: the app signs in over SSH, and t3code keeps the server's identity and sign-ins in `~/.t3` in the home.
 
-Sign in to Claude Code and Codex once, over SSH:
+The first start installs Claude Code and Codex in the background, so the commands can take a few minutes to appear.
+An install that fails, or takes longer than 30 minutes, is logged and tried again until it works.
+Sign in to each once, over SSH:
 
 ```sh
 ssh -p <port> agent@<nas>

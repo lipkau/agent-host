@@ -24,7 +24,7 @@ printf '# host v1\nsay "hi" \\ there\n' >"$work/instructions/AGENTS.md"
 # run_host <container> <port> <home> <workspaces> [docker run options]
 run_host() {
   docker run -d --name "$1" --security-opt no-new-privileges:true -p "127.0.0.1:$2:22" "${@:5}" \
-    -e AGENT_WORKSPACES="$4" -e AGENT_INSTALL_CLIS=0 -e PAPERLESS_URL=https://paperless.example \
+    -e AGENT_WORKSPACES="$4" -e AGENT_INSTALL_CLIS="${install_clis:-0}" -e PAPERLESS_URL=https://paperless.example \
     -v "$3:/home" -v "$work/host_keys:/etc/ssh/host_keys" \
     -v "$work/config:/config:ro" "$image" >/dev/null
   for _ in $(seq 1 60); do
@@ -183,6 +183,23 @@ check "a host without the instructions mount gets no host instructions" on_secon
 # The bracket keeps pgrep from matching the shell that runs it.
 check "a host without AGENT_T3_SERVER starts no t3code server" on_second '! pgrep -f "[_]_service-launcher" && [ ! -e ~/.t3 ]'
 check "a home without a sync hook runs none" fails bash -c "docker logs $second 2>&1 | grep -q 'sync: running'"
+
+# Stand-ins in the home come first in PATH: npm hangs, and the first download fails.
+on_second 'cat >~/.local/bin/npm && chmod +x ~/.local/bin/npm' <<'SH'
+#!/bin/sh
+touch ~/npm-running
+exec sleep 600
+SH
+on_second 'cat >~/.local/bin/curl && chmod +x ~/.local/bin/curl' <<'SH'
+#!/bin/sh
+[ -e ~/download-failed ] || { touch ~/download-failed; exit 22; }
+echo 'printf "#!/bin/sh\n" >~/.local/bin/claude && chmod +x ~/.local/bin/claude'
+SH
+docker rm -f "$second" >/dev/null
+install_clis=1 run_host "$second" "$second_port" "$work/second-home" ""
+check "logins work while a CLI install hangs" on_second '[ -e ~/npm-running ] && [ ! -e ~/.local/bin/codex ]'
+check "a failed CLI install is tried again, without waiting for the other" \
+  on_second 'for _ in $(seq 1 90); do [ -x ~/.local/bin/claude ] && exit; sleep 1; done; exit 1'
 
 if ((failures > 0)); then
   docker logs "$name"

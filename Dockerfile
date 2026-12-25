@@ -75,6 +75,6 @@ RUN chmod 755 /usr/local/sbin/agent-host-init /usr/local/lib/agent-host/provisio
 
 ENV TZ=Europe/Berlin LANG=C.UTF-8
 EXPOSE 22
-HEALTHCHECK --interval=30s --timeout=5s --start-period=1m \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10m \
   CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/22'
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/sbin/agent-host-init"]

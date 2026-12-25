@@ -1,6 +1,6 @@
 # Contributing
 
-Run `make check` to lint the shell scripts, build the image and smoke-test it.
+Run `make check` to lint the shell scripts, test the `paperless` skill, build the image and smoke-test it.
 For changes to the workflows or Markdown, CI also runs jactionlint, zizmor and Biome.
 Write Markdown with one sentence per line, so a diff shows the sentence that changed.
 

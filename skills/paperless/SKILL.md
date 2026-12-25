@@ -25,15 +25,18 @@ paperless.sh file <id>               # original file in a temp dir; prints the p
 2. Narrow `list` with filters before reading anything:
    - `--correspondent NAME` and `--type NAME`: exact names from `meta`, case-insensitive.
    - `--from YYYY-MM-DD` and `--to YYYY-MM-DD`: created date range, inclusive.
-   - `--similar ID`: documents similar to one you already found.
+   - `--similar ID`: documents similar to one you already found, closest first.
 3. Add a full-text query for content.
-   It searches title, OCR text and notes, and supports:
+   Put it in single quotes, so the shell keeps its `"` and `*`: `paperless.sh list '"exact phrase" OR Rechn*'`.
+   It searches title, OCR text, correspondent, type and tags, but notes only through `notes:`.
+   It supports:
    - words, all required by default: `Haushaltshilfe Genehmigung`
    - `OR`, `NOT` and `"exact phrase"`
    - wildcards: `Rechn*`
-   - fields: `correspondent:sbk`, `type:letter`, `tag:...`, `notes:...`, `created:[2025-01-01 to 2025-12-31]`, `created:2025`
+   - fields: `correspondent:sbk`, `correspondent:"acme corp"`, `type:letter`, `tag:...`, `notes:...`, `created:[2025-01-01 to 2025-12-31]`, `created:2025`
 
-Filters and a query can be combined.
+Filters and a query can be combined, except `--similar`, which works only without a query.
+When Paperless rejects a request, the script prints its reason.
 Documents are often in German, so search with German terms.
 
 ## Read it

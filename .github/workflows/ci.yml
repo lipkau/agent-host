@@ -65,6 +65,8 @@ jobs:
       - run: npx biome ci --reporter=github
       - name: Check shell scripts
         run: make lint
+      - name: Test the paperless skill
+        run: make test-paperless
 
   image:
     name: Build, test and publish image

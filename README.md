@@ -52,6 +52,9 @@ Keep Docker's stop timeout at its default of ten seconds or more.
 The server listens on loopback only, so it is reachable only through an app's SSH tunnel.
 Its log is `~/.t3/userdata/logs/boot-service.log`.
 
+The container's health check covers the server too: Docker reports the container as unhealthy when the server stops answering for about a minute and a half, and as healthy again once it answers.
+It only reports: nothing restarts the container.
+
 ## Paperless
 
 Each workspace has a matching Paperless user `agent-<name>` that can only see documents tagged `agent:<name>`.

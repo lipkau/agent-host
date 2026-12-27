@@ -4,3 +4,6 @@ POWERSHELL_TELEMETRY_OPTOUT=1
 # locale missing here would turn the session to ASCII; LC_ALL overrides them all.
 LANG=C.UTF-8
 LC_ALL=C.UTF-8
+# Claude Code keeps sessions' scratch files here instead of in /tmp, so a resumed session still has them
+# after the container is recreated. prune-scratch removes old ones.
+CLAUDE_CODE_TMPDIR=/home/agent/.cache/claude-tmp

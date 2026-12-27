@@ -105,6 +105,7 @@ if [[ ${AGENT_T3_SERVER:-0} == 1 ]]; then
   run_as_agent /usr/local/lib/agent-host/t3-server
 fi
 run_as_agent AGENT_SYNC_INTERVAL="$sync_interval" /usr/local/lib/agent-host/sync-loop
+run_as_agent /usr/local/lib/agent-host/prune-scratch
 
 log "starting sshd"
 # Bash starts background commands with SIGINT and SIGQUIT ignored. Logins would inherit

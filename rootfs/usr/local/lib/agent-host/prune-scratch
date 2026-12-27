@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs as the agent user for as long as the container runs. Claude Code's temporary files
+# are in the home (CLAUDE_CODE_TMPDIR), where recreating the container no longer clears
+# them, so this removes a session's folder once nothing in it has changed for a while.
+#   prune-scratch [age]   checks on start and then daily; default age: "7 days"
+set -uo pipefail
+
+age=${1:-7 days}
+# shellcheck source=/dev/null
+. /etc/environment
+
+while true; do
+  # claude-<uid>/<project>/<session>
+  while IFS= read -r -d '' session; do
+    # Change times, because unpacked and copied files can keep old modification times.
+    # If find fails, for example because a file vanished, keep the folder until the next run.
+    recent=$(find "$session" -newerct "$age ago" -print -quit) || continue
+    [[ -z $recent ]] || continue
+    # Go's module cache is read-only, and rm can't empty read-only folders. Leave the files'
+    # modes alone: they can be hard links into a repository or a package cache.
+    find "$session" -type d ! -perm -u+rwx -exec chmod u+rwx {} +
+    rm -rf -- "$session" && echo "prune-scratch: removed $session"
+  done < <(find "$CLAUDE_CODE_TMPDIR"/claude-*/ -mindepth 2 -maxdepth 2 -print0 2>/dev/null)
+  find "$CLAUDE_CODE_TMPDIR"/claude-*/ -mindepth 1 -maxdepth 1 -type d -empty ! -newerct "$age ago" -delete 2>/dev/null
+  sleep 1d
+done

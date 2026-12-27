@@ -144,8 +144,8 @@ Without the mount, the image removes both system files on start.
 
 ## Development
 
-`make check` runs what CI runs: shellcheck, the image build and `tests/smoke.sh`.
-`make lint` needs no Docker.
+`make check` runs what CI runs: shellcheck, the `paperless` skill's tests, the image build and `tests/smoke.sh`.
+`make lint` and `make test-paperless` need no Docker.
 
 | Build                   | Image tags                          |
 | ----------------------- | ----------------------------------- |

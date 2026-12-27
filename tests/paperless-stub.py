@@ -82,6 +82,8 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(400, {"query": [reason]})
         elif query.get("more_like_id") == ["404"]:
             self.answer(403, b"Invalid more_like_id", "text/html")
+        elif query.get("more_like_id") == ["500"]:
+            self.answer(500, b"", "text/html")
         else:
             found = [] if query.get("query") == ["nothing"] else [DOCUMENTS[1]]
             self.answer(200, {"count": len(found), "results": found})

@@ -76,8 +76,7 @@ fi
 
 log "provisioning workspaces: ${workspaces:-none}"
 runuser -u agent -- env HOME="$home" USER=agent AGENT_WORKSPACES="$workspaces" \
-  PAPERLESS_URL="${PAPERLESS_URL:-}" AGENT_INSTALL_CLIS="${AGENT_INSTALL_CLIS:-1}" \
-  /usr/local/lib/agent-host/provision-user || log "provisioning failed; see above"
+  PAPERLESS_URL="${PAPERLESS_URL:-}" /usr/local/lib/agent-host/provision-user || log "provisioning failed; see above"
 
 # On `docker stop`, tini signals only this script, and once it exits the kernel kills
 # whatever still runs. So pass the signal on and wait. Docker's stop timeout bounds the wait.
@@ -100,6 +99,9 @@ run_as_agent() {
   services+=("$!")
 }
 
+if [[ ${AGENT_INSTALL_CLIS:-1} == 1 ]]; then
+  run_as_agent /usr/local/lib/agent-host/install-clis
+fi
 if [[ ${AGENT_T3_SERVER:-0} == 1 ]]; then
   log "starting the t3code server"
   run_as_agent /usr/local/lib/agent-host/t3-server

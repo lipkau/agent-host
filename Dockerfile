@@ -78,7 +78,7 @@ COPY rootfs/ /
 COPY skills/ /opt/agent-host/skills/
 COPY templates/ /opt/agent-host/templates/
 RUN chmod 755 /usr/local/sbin/agent-host-init /usr/local/lib/agent-host/provision-user \
-      /usr/local/lib/agent-host/t3-server /usr/local/lib/agent-host/sync-loop \
+      /usr/local/lib/agent-host/install-clis /usr/local/lib/agent-host/t3-server /usr/local/lib/agent-host/sync-loop \
       /opt/agent-host/skills/*/*.sh
 
 ENV TZ=Europe/Berlin LANG=C.UTF-8

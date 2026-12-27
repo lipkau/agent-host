@@ -43,6 +43,16 @@ expect "show prints notes and OCR text" 0 $'- Frist beachten\n\n--- content (OCR
 expect "a rejected query says what is wrong with it" fails "Invalid date value 'gestern'" list created:gestern
 expect "--similar with a query says they can't be combined" fails "Specify only one of" list --similar 1 Rechnung
 expect "a reason that isn't JSON is shown too" fails "Invalid more_like_id" list --similar 404
+for id in 404 500; do
+  # The last line keeps $() from cutting off blank ones.
+  output=$("$script" list --similar "$id" 2>&1 || true; echo end)
+  if grep -qE '^(Paperless: *)?$' <<<"$output"; then
+    printf 'FAIL: list --similar %s printed a blank line or reason\n%s\n' "$id" "$output"
+    failed=1
+  else
+    echo "ok: list --similar $id prints no blank line or reason"
+  fi
+done
 expect "show names a missing document as the problem" fails "No Document matches" show 404
 expect "file names a missing document as the problem" fails "No Document matches" file 404
 expect "a download that breaks off fails" fails "curl:" file 2

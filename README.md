@@ -125,6 +125,16 @@ When the container stops, a running hook gets `SIGTERM` and has until Docker's s
 The hook runs with a clean environment: `HOME`, `USER`, `LANG`, `TZ` and a `PATH` with `~/.local/bin`.
 Anything it fetches needs a credential that works without a prompt, such as `gh auth setup-git` or a read-only deploy key in the home.
 
+## Scratch files
+
+Recreating the container, as every image update does, empties `/tmp`.
+Claude Code's own temporary files, such as each session's scratchpad and the output of its background commands, are in `~/.cache/claude-tmp` instead, so a session you resume afterwards still has them.
+The image removes a session's folder once nothing in it has changed for seven days.
+It checks on start and then daily.
+
+To keep them somewhere else, set `CLAUDE_CODE_TMPDIR` under `env` in `~/.claude/settings.json`; the image doesn't clean up there.
+Everything else that uses `/tmp`, including `mktemp` and Codex, still loses its files with the container.
+
 ## Instructions
 
 The home holds your own global instructions, the same as on any other machine: `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, for example linked from a dotfiles clone.

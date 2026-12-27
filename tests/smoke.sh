@@ -105,6 +105,16 @@ t3_server_ready() {
 t3_server='pid=$(jq -r .pid ~/.t3/userdata/server-runtime.json)'
 health_check() { docker exec "$name" sh -c "$(docker inspect -f '{{index .Config.Healthcheck.Test 1}}' "$name")"; }
 
+# An unpacked file with an old modification time is still new. The read-only folder is like Go's module cache.
+old_scratch_is_pruned() {
+  as agent 'set -e; cd "$CLAUDE_CODE_TMPDIR/claude-2000/project"
+    mkdir -p idle/sub busy && touch idle/sub/file && chmod 500 idle/sub
+    sleep 5
+    touch -d 2020-01-01 busy/unpacked
+    timeout 3 /usr/local/lib/agent-host/prune-scratch "4 seconds" || [ $? = 124 ]
+    [ ! -e idle ] && [ -e busy/unpacked ]'
+}
+
 failures=0
 check() {
   local description=$1; shift
@@ -146,7 +156,7 @@ check "the t3code server is not reachable from the network" \
 check "t3's service launcher runs the t3code server, so it can update itself" \
   as agent "$t3_server"' && grep -q __service-launcher "/proc/$(ps -o ppid= -p "$pid" | tr -d " ")/cmdline"'
 check "agent sessions get the SSH session's environment" as agent "$t3_server"' && env=$(tr "\0" "\n" <"/proc/$pid/environ")
-  for v in GEM_HOME LANG LC_ALL POWERSHELL_TELEMETRY_OPTOUT; do grep -qxF "$v=$(printenv $v)" <<<"$env" || exit 1; done
+  for v in CLAUDE_CODE_TMPDIR GEM_HOME LANG LC_ALL POWERSHELL_TELEMETRY_OPTOUT; do grep -qxF "$v=$(printenv $v)" <<<"$env" || exit 1; done
   grep -q "^PATH=$HOME/.local/bin:" <<<"$env"'
 # Bash starts background commands, such as sshd, with SIGINT and SIGQUIT ignored.
 check "Ctrl-C works in SSH sessions" as agent '[ $((0x$(sed -n "s/^SigIgn:[[:space:]]*//p" /proc/self/status) & 6)) = 0 ]'
@@ -162,6 +172,8 @@ check "the user's own global instructions are left alone" as agent '[ ! -e ~/.ag
 echo "# host v2" >"$work/instructions/AGENTS.md.new" && mv "$work/instructions/AGENTS.md.new" "$work/instructions/AGENTS.md"
 check "a replaced instructions file reaches Claude Code without a restart" as agent 'grep -qx "# host v2" /etc/claude-code/CLAUDE.md'
 
+as agent 'mkdir -p "$CLAUDE_CODE_TMPDIR/claude-2000/project/session" && echo kept >"$CLAUDE_CODE_TMPDIR/claude-2000/project/session/note"'
+
 fingerprint=$(ssh-keygen -lf "$work/host_keys/ssh_host_ed25519_key.pub")
 as agent 'echo kept > ~/workspaces/alpha/marker && echo "# edited" > ~/workspaces/beta/AGENTS.md && echo mine > ~/.claude/CLAUDE.md
   rm ~/.claude/skills/paperless && mkdir ~/.claude/skills/paperless && echo mine > ~/.claude/skills/paperless/SKILL.md
@@ -174,6 +186,9 @@ docker rm -f "$name" >/dev/null
 start "alpha beta gamma"
 check "host key survives recreation" bash -c "[ \"\$(ssh-keygen -lf $work/host_keys/ssh_host_ed25519_key.pub)\" = '$fingerprint' ]"
 check "home survives recreation" as agent 'grep -qx kept ~/workspaces/alpha/marker'
+check "a Claude Code session's scratch files survive recreation" as agent 'grep -qx kept "$CLAUDE_CODE_TMPDIR/claude-2000/project/session/note"'
+check "old scratch folders are removed, and ones in use are kept" old_scratch_is_pruned
+check "old scratch folders are looked for while the container runs" as agent 'pgrep -f "[p]rune-scratch"'
 check "an edited AGENTS.md is kept" as agent 'grep -qx "# edited" ~/workspaces/beta/AGENTS.md'
 check "a new workspace is added on restart" as agent 'grep -qx "Paperless agent: gamma" ~/workspaces/gamma/AGENTS.md'
 check "a replaced instructions file reaches Codex after a restart" as agent "[ \"\$($codex_instructions)\" = '# host v2' ]"
